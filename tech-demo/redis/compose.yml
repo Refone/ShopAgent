@@ -1,0 +1,9 @@
+# demo 只依赖一个 Redis 实例
+name: redis-queue-demo
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: redis-queue-demo
+    ports:
+      - "6379:6379"

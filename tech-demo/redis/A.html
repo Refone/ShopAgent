@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>A · 生产者</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #f2f4f8;
+        font-family:
+          system-ui,
+          -apple-system,
+          "PingFang SC",
+          "Microsoft YaHei",
+          sans-serif;
+        color: #1f2430;
+      }
+
+      .card {
+        width: min(440px, calc(100vw - 48px));
+        padding: 36px 32px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+        text-align: center;
+      }
+
+      h1 {
+        margin: 0 0 6px;
+        font-size: 18px;
+      }
+
+      .hint {
+        margin: 0 0 28px;
+        font-size: 13px;
+        color: #8a94a6;
+      }
+
+      .likes {
+        display: flex;
+        justify-content: center;
+        gap: 24px;
+      }
+
+      .like {
+        width: 116px;
+        height: 116px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 50%;
+        font-size: 42px;
+        cursor: pointer;
+        transition: transform 0.1s;
+      }
+
+      .like span {
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .like.red {
+        background: #ffe5e5;
+        color: #c62828;
+      }
+
+      .like.blue {
+        background: #e5eeff;
+        color: #1565c0;
+      }
+
+      .like:hover:not(:disabled) {
+        transform: scale(1.05);
+      }
+
+      .like:active:not(:disabled) {
+        transform: scale(0.94);
+      }
+
+      .like:disabled {
+        cursor: not-allowed;
+        opacity: 0.4;
+      }
+
+      .status {
+        margin: 20px 0 0;
+        font-size: 13px;
+        color: #2e7d32;
+      }
+
+      .status.error {
+        color: #c62828;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>A · 点赞生产者</h1>
+      <p class="hint">点击 → WebSocket → serverA → Redis 红/蓝通道</p>
+      <div class="likes">
+        <button class="like red" data-color="red" disabled>
+          👍<span>红点赞</span>
+        </button>
+        <button class="like blue" data-color="blue" disabled>
+          👍<span>蓝点赞</span>
+        </button>
+      </div>
+      <p class="status" id="status">正在连接 serverA…</p>
+    </main>
+    <script>
+      "use strict";
+
+      const buttons = document.querySelectorAll(".like");
+      const status = document.getElementById("status");
+
+      // 页面由 serverA 托管，直接复用当前 host 建立 WebSocket
+      const ws = new WebSocket(`ws://${location.host}/ws`);
+
+      ws.onopen = () => {
+        buttons.forEach((button) => (button.disabled = false));
+        status.textContent = "已连接 serverA";
+      };
+
+      ws.onclose = () => {
+        buttons.forEach((button) => (button.disabled = true));
+        status.textContent = "连接已断开，请刷新页面";
+        status.className = "status error";
+      };
+
+      // 每个按钮生产一种颜色的点赞：只发送，不计数，也不知道消费结果
+      buttons.forEach((button) => {
+        button.onclick = () => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ color: button.dataset.color }));
+          }
+        };
+      });
+    </script>
+  </body>
+</html>

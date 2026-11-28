@@ -1,0 +1,14 @@
+[project]
+name = "redis-queue-demo"
+version = "0.1.0"
+description = "Minimal Redis queue demo: FastAPI producer/consumer over WebSocket"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.116.0",
+    "redis>=6.0.0",
+    "uvicorn[standard]>=0.35.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
