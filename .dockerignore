@@ -1,0 +1,15 @@
+# 仓库根的 Docker 构建上下文只服务 docker/*.Dockerfile（Python 组件镜像）。
+# 排除与镜像无关的内容：字节码、虚拟环境、前端依赖、本地运行数据与密钥，
+# 避免它们被 COPY 进镜像或扰动构建层缓存。
+.git
+.env
+var
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.venv
+**/node_modules
+**/*.egg-info
+.pytest_cache
+.ruff_cache
+.DS_Store

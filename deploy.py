@@ -13,6 +13,7 @@ other non-interactive scenarios, for example:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import locale
 import os
@@ -881,6 +882,110 @@ _BACKEND_COMPONENTS: dict[str, tuple[str, str]] = {
     ),
 }
 
+_BASE_IMAGE = "shopagent/backend-base:latest"
+
+# 组件 -> Dockerfile 中 COPY 的源码目录（相对 backend/）。
+# 用于计算构建指纹：同一次运行内输入未变化时跳过重复构建。
+_COMPONENT_SOURCES: dict[str, tuple[str, ...]] = {
+    "ecommerce-service": ("ecommerce-service/ecommerce_service",),
+    "customer-service": (
+        "packages/shopagent/shopagent",
+        "customer-service/customer_service",
+    ),
+    "ai-service": (
+        "packages/shopagent/shopagent",
+        "ai-service/ai_service",
+    ),
+}
+
+# 所有组件 Dockerfile 都会 COPY 的 workspace 元数据（相对 backend/）
+_WORKSPACE_METADATA = (
+    "pyproject.toml",
+    "uv.lock",
+    "packages/shopagent/pyproject.toml",
+    "customer-service/pyproject.toml",
+    "ai-service/pyproject.toml",
+    "ecommerce-service/pyproject.toml",
+)
+
+# 镜像 -> 构建指纹；仅用于本次进程内去重
+_BUILD_FINGERPRINTS: dict[str, str] = {}
+
+# 关闭 provenance 的构建参数；老版本 Docker 不支持时为空
+_BUILD_FLAGS: list[str] | None = None
+
+
+def _build_flags() -> list[str]:
+    """Return extra build flags that keep image digests stable, when supported."""
+
+    global _BUILD_FLAGS
+    if _BUILD_FLAGS is None:
+        result = _run(
+            ["docker", "build", "--help"],
+            capture=True,
+            check=False,
+            announce=False,
+            timeout=20,
+        )
+        _BUILD_FLAGS = ["--provenance=false"] if "--provenance" in result.stdout else []
+    return _BUILD_FLAGS
+
+
+def _fingerprint(paths: Sequence[Path], *extra: str) -> str:
+    """Hash the inputs a Dockerfile copies, so identical inputs skip a rebuild."""
+
+    digest = hashlib.sha256()
+    for value in extra:
+        digest.update(value.encode())
+        digest.update(b"\0")
+    for path in paths:
+        if not path.exists():
+            continue
+        digest.update(str(path).encode())
+        digest.update(b"\0")
+        if path.is_file():
+            digest.update(path.read_bytes())
+            digest.update(b"\1")
+            continue
+        for file in sorted(path.rglob("*")):
+            # 源码目录里的 __pycache__ 与镜像内容无关，忽略以保持指纹稳定
+            if not file.is_file() or "__pycache__" in file.parts:
+                continue
+            digest.update(str(file.relative_to(path)).encode())
+            digest.update(b"\0")
+            digest.update(file.read_bytes())
+        digest.update(b"\1")
+    return digest.hexdigest()
+
+
+def _base_fingerprint() -> str:
+    return _fingerprint(
+        (ROOT / "docker" / "base.Dockerfile",),
+        env("PIP_MIRROR_HOST", "mirrors.aliyun.com"),
+    )
+
+
+def _component_fingerprint(component: str) -> str:
+    dockerfile, _ = _BACKEND_COMPONENTS[component]
+    paths = [ROOT / "docker" / dockerfile]
+    paths.extend(BACKEND_DIR / item for item in _WORKSPACE_METADATA)
+    paths.extend(BACKEND_DIR / item for item in _COMPONENT_SOURCES[component])
+    return _fingerprint(
+        paths,
+        env("PIP_MIRROR_HOST", "mirrors.aliyun.com"),
+        # 基座镜像变了组件必须重建
+        _base_fingerprint(),
+    )
+
+
+def _already_built(key: str, fingerprint: str, image: str) -> bool:
+    """Whether this run already built the image from unchanged inputs."""
+
+    if _BUILD_FINGERPRINTS.get(key) != fingerprint:
+        return False
+    # 镜像可能被外部清理，缺失时必须重建
+    return _image_exists(image)
+
 
 def _build_base_image() -> None:
     """构建共享基础镜像 shopagent/backend-base:latest（OS + 第三方依赖，无业务代码）。
@@ -891,20 +996,29 @@ def _build_base_image() -> None:
     """
 
     _require_docker()
+    fingerprint = _base_fingerprint()
+    if _already_built("backend-base", fingerprint, _BASE_IMAGE):
+        _info(f"基础镜像 {_BASE_IMAGE} 本次运行已构建，跳过")
+        return
+
+    # --provenance=false：provenance attestation 会让镜像摘要每次构建都变，
+    # 导致下游组件层缓存全部失效、容器被无谓重建；本地开发镜像不需要它。
     _run(
         [
             "docker",
             "build",
+            *_build_flags(),
             "-f",
             str(ROOT / "docker" / "base.Dockerfile"),
             "--build-arg",
             f"PIP_MIRROR_HOST={env('PIP_MIRROR_HOST', 'mirrors.aliyun.com')}",
             "-t",
-            "shopagent/backend-base:latest",
+            _BASE_IMAGE,
             str(ROOT),
         ],
         cwd=ROOT,
     )
+    _BUILD_FINGERPRINTS["backend-base"] = fingerprint
 
 
 def _build_component_image(component: str) -> None:
@@ -915,10 +1029,17 @@ def _build_component_image(component: str) -> None:
 
     _require_docker()
     dockerfile, image = _BACKEND_COMPONENTS[component]
+    fingerprint = _component_fingerprint(component)
+    if _already_built(component, fingerprint, image):
+        _info(f"组件镜像 {image} 本次运行已构建，跳过")
+        return
+
+    # 同 _build_base_image：关闭 provenance 以保住构建缓存和镜像摘要稳定
     _run(
         [
             "docker",
             "build",
+            *_build_flags(),
             "-f",
             str(ROOT / "docker" / dockerfile),
             "--build-arg",
@@ -929,6 +1050,7 @@ def _build_component_image(component: str) -> None:
         ],
         cwd=ROOT,
     )
+    _BUILD_FINGERPRINTS[component] = fingerprint
 
 
 def build_ecommerce_service() -> bool:
@@ -1887,6 +2009,11 @@ def _pull_infra(spec: _Spec) -> None:
     _require_docker()
     image = _compose_meta()[spec.service][0]
     _section(f"拉取 {spec.name} 镜像")
+    # 本地已有镜像时跳过联网校验，避免 Refresh 被 registry 拖慢；
+    # 需要更新镜像时可在 Environment 页手动 Pull（docker image pull）。
+    if _image_exists(image):
+        _info(f"本地已存在镜像 {image}，跳过拉取")
+        return
     result = _compose("pull", spec.service, check=False)
     if result.returncode == 0:
         _ok(f"{image} 已是最新")
