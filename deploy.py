@@ -1660,7 +1660,7 @@ class _Target:
 
 @dataclass(frozen=True)
 class _Spec(_Target):
-    """A Status page row: a service that can be built, deployed, and uninstalled."""
+    """A Status page row: a service that can be refreshed or stopped."""
 
     kind: str  # ecommerce | customer | ai | frontend | infra
     service: str = ""  # Compose service name
@@ -1708,9 +1708,8 @@ _DEPLOY_ORDER = (
     "user-frontend",
     "admin-frontend",
 )
-_UNINSTALL_ORDER = tuple(reversed(_DEPLOY_ORDER))
-# app 侧（compose.app.yml）在卸载顺序中最后出现的一行，负责触发 app compose down
-_APP_UNINSTALL_BOUNDARY = "ai"
+# 停止顺序与部署顺序相反：先停消费者，最后停基础设施
+_STOP_ORDER = tuple(reversed(_DEPLOY_ORDER))
 
 # Row -> (host env var, port env var, default port)
 _ENDPOINT_ENV = {
@@ -1988,46 +1987,30 @@ def _row_process(spec: _Spec) -> tuple[str, str] | None:
     return None
 
 
-def _uninstall_row(spec: _Spec, final: bool = False, volumes: bool = False) -> None:
-    """Uninstall one row.
+def _stop_row(spec: _Spec) -> None:
+    """Stop one row and remove its container.
 
-    final means this is the last item in a batch uninstall, which uses compose
-    down.
+    Images and data volumes are kept, and published ports are released, so the
+    service can be started again manually from the command line (e.g. uvicorn
+    for ai-service) or redeployed later with Refresh.
     """
 
-    _section(f"卸载 {spec.name}")
+    _section(f"停止 {spec.name}")
     process = _row_process(spec)
     if process is not None:
-        stopped = _stop_process(*process)
-        _ensure_port_free(spec.name, *_endpoint(spec))
-        if not stopped:
+        if not _stop_process(*process):
             _info(f"{process[0]} 未在运行")
     elif spec.kind in {"customer", "ai", "worker"}:
         _prepare()
         _require_docker()
-        if final:
-            # app 侧最后一行：统一停掉 compose.app.yml 的全部容器
-            _app_compose("down", "--remove-orphans")
-        else:
-            _app_compose("rm", "-sf", spec.service)
+        _app_compose("rm", "-sf", spec.service)
     elif spec.kind in {"ecommerce", "infra"}:
         _prepare()
         _require_docker()
-        if final:
-            args = ["down", "--remove-orphans"]
-            if volumes:
-                args.append("-v")
-            _compose(*args)
-        else:
-            _compose("rm", "-sf", spec.service)
-        if final:
-            if volumes:
-                _warn("PostgreSQL / Redis 数据卷已删除")
-            else:
-                _info("PostgreSQL / Redis 数据卷已保留，下次部署会继续使用")
+        _compose("rm", "-sf", spec.service)
     else:
         raise DeployError(f"{spec.name} 尚未实现")
-    _ok(f"{spec.name} 已卸载")
+    _ok(f"{spec.name} 已停止")
 
 
 # ---------------------------------------------------------------------------
@@ -2393,23 +2376,15 @@ def _make_job(
     *,
     group: object | None = None,
     force_build: bool = False,
-    final: bool = False,
-    volumes: bool = False,
 ) -> _Job:
-    if action == "build":
-        return _Job(spec, "Build", "Building", lambda: _build_row(spec), group)
     if action == "deploy":
         phase = "Building" if force_build else "Deploying"
         return _Job(
             spec, "Deploy", phase, lambda: _deploy_row(spec, force_build), group
         )
-    return _Job(
-        spec,
-        "Uninstall",
-        "Uninstalling",
-        lambda: _uninstall_row(spec, final, volumes),
-        group,
-    )
+    if action == "stop":
+        return _Job(spec, "Stop", "Stopping", lambda: _stop_row(spec), group)
+    raise ValueError(f"unknown job action: {action}")
 
 
 class _Runner:
@@ -3088,18 +3063,13 @@ class _Tui:
         row_ready = not self.runner.has_row(spec.key)
         options: list[_Option] = []
         if row_ready:
-            options.extend(
-                (
-                    ("B", ":Build", None),
-                    ("V", ":Deploy", None),
-                )
-            )
+            options.append(("R", ":Refresh", None))
         if any(not self.runner.has_row(key) for key in _DEPLOY_ORDER):
-            options.append(("A", ":Deploy All", None))
+            options.append(("A", ":Refresh All", None))
         if row_ready:
-            options.append(("Z", ":Uninstall", None))
-        if not any(self.runner.has_row(key) for key in _UNINSTALL_ORDER):
-            options.append(("X", ":Uninstall All", None))
+            options.append(("S", ":Stop", None))
+        if not any(self.runner.has_row(key) for key in _STOP_ORDER):
+            options.append(("Z", ":Stop All", None))
         options.append(("L", ":Log", None))
         if self.runner.busy():
             options.append(("K", ":Cancel", None))
@@ -3746,16 +3716,14 @@ class _Tui:
             else:
                 self.col = max(0, min(2, self.col + direction))
                 self.manual_offset = None
-        elif name == "b":
-            self._act_row("build")
-        elif name == "v":
-            self._act_row("deploy")
-        elif name == "z":
-            self._act_row("uninstall")
+        elif name == "r":
+            self._refresh_selected()
         elif name == "a":
-            self._deploy_all()
-        elif name == "x":
-            self._uninstall_all()
+            self._refresh_all()
+        elif name == "s":
+            self._stop_selected()
+        elif name == "z":
+            self._stop_all()
         elif name == "l":
             self._open_log(_SPECS[self.sel])
         elif name == "k":
@@ -3802,14 +3770,27 @@ class _Tui:
 
     # -- Actions ----------------------------------------------------------
 
-    def _act_row(self, action: str) -> None:
+    def _refresh_selected(self) -> None:
+        """R: rebuild and redeploy the selected row."""
+
         spec = _SPECS[self.sel]
         if self.runner.has_row(spec.key):
             self.flash(f"{spec.name} already has a pending task.")
         else:
-            self.runner.submit([_make_job(action, spec)])
+            self.runner.submit([_make_job("deploy", spec, force_build=True)])
 
-    def _deploy_all(self) -> None:
+    def _stop_selected(self) -> None:
+        """S: stop the selected row (container removed, image and data kept)."""
+
+        spec = _SPECS[self.sel]
+        if self.runner.has_row(spec.key):
+            self.flash(f"{spec.name} already has a pending task.")
+        else:
+            self.runner.submit([_make_job("stop", spec)])
+
+    def _refresh_all(self) -> None:
+        """A: rebuild and redeploy every service."""
+
         group = object()
         jobs = [
             _make_job("deploy", _SPEC_BY_KEY[key], group=group, force_build=True)
@@ -3817,52 +3798,23 @@ class _Tui:
             if not self.runner.has_row(key)
         ]
         if not jobs:
-            self.flash("Nothing to deploy: all services already have pending tasks.")
+            self.flash("Nothing to refresh: all services already have pending tasks.")
             return
         self.runner.submit(jobs)
-        self.flash(f"Deploy All: {len(jobs)} tasks queued.")
+        self.flash(f"Refresh All: {len(jobs)} tasks queued.")
 
-    def _uninstall_all(self) -> None:
-        if any(self.runner.has_row(key) for key in _UNINSTALL_ORDER):
+    def _stop_all(self) -> None:
+        """Z: stop every service and remove their containers."""
+
+        if any(self.runner.has_row(key) for key in _STOP_ORDER):
             self.flash("Some services still have pending tasks. Wait or press K.")
             return
-
-        def start(volumes: bool) -> None:
-            group = object()
-            jobs = [
-                _make_job(
-                    "uninstall",
-                    _SPEC_BY_KEY[key],
-                    group=group,
-                    final=key == _UNINSTALL_ORDER[-1] or key == _APP_UNINSTALL_BOUNDARY,
-                    volumes=volumes,
-                )
-                for key in _UNINSTALL_ORDER
-            ]
-            self.runner.submit(jobs)
-            self.flash(f"Uninstall All: {len(jobs)} tasks queued.")
-
-        def noop() -> None:
-            pass
-
-        self.modal = _Modal(
-            "Uninstall All",
-            [
-                "Stop and remove every deployed service.",
-                "",
-                "Y  Uninstall, keep PostgreSQL / Redis data",
-                "V  Uninstall and DELETE data volumes",
-                "N  Cancel",
-            ],
-            "Y / V / N",
-            {
-                "y": lambda: start(False),
-                "v": lambda: start(True),
-                "n": noop,
-                "esc": noop,
-            },
-            danger=True,
-        )
+        group = object()
+        jobs = [
+            _make_job("stop", _SPEC_BY_KEY[key], group=group) for key in _STOP_ORDER
+        ]
+        self.runner.submit(jobs)
+        self.flash(f"Stop All: {len(jobs)} tasks queued.")
 
     def _cancel(self, key: str | None = None) -> None:
         if self.runner.cancel(key):
