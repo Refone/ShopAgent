@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     ai_service_host: str = Field("127.0.0.1", description="AI service host.")
     ai_service_port: int = Field(18002, description="AI service port.")
 
+    redis_host: str = Field("127.0.0.1", description="Redis host.")
+    redis_port: int = Field(6379, description="Redis port.")
+
     @property
     def log_dir(self) -> Path:
         """Log file output directory, falling back to the project default."""

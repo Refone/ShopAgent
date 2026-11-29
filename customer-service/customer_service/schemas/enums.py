@@ -72,3 +72,14 @@ class TurnStatus(StrEnum):
     RUNNING = "RUNNING"
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
+
+
+class EventType(StrEnum):
+    """
+    Event types for realtime notifications.
+
+    Attributes:
+        NEW_MESSAGE: Conversation accepted a new message.
+    """
+
+    NEW_MESSAGE = "new_message"

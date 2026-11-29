@@ -6,13 +6,13 @@ from customer_service.app.dependencies import ChatServiceDep
 from customer_service.infra.auth import CurrentUser, require_roles
 from customer_service.schemas.api import ChatMessageRequest
 
-chat_router = APIRouter(
+router = APIRouter(
     prefix="/api/v1/chat",
     tags=["会话管理路由: 对话、加载历史消息会话"],
 )
 
 
-@chat_router.post(
+@router.post(
     "/messages",
     summary="用户发送消息",
 )
@@ -27,7 +27,7 @@ async def post_messages(
     return result
 
 
-@chat_router.get(
+@router.get(
     "/history",
     summary="获取历史消息",
 )

@@ -1,39 +1,65 @@
+from typing import Any
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from customer_service.schemas.entities import Conversation, Message, RealtimeEvent
+from customer_service.schemas.enums import EventType
 
 
 class RealtimeService:
     def __init__(self, db_session: AsyncSession):
         self.db_session = db_session
 
-    def add_event(
+    async def _add_event(
         self,
-        message: Message,
-        conversation: Conversation,
-        *,
-        notify_user: bool = False,
-        notify_staff: bool = False,
+        notify_staff: bool,
+        notify_user: str | None,
+        event_type: EventType,
+        data: dict[str, Any],
     ):
-        """Add realtime events for the given message and conversation."""
+        """
+        Add a RealtimeEvent to the database for staff and/or user notifications.
 
-        # 1. Determine target channels.
-        target_channels = []
-        if notify_user:
-            target_channels.append(conversation.user_id)
+        NOTE: no commit is performed within this method; it only adds events to the session.
+
+        Args:
+            notify_staff (bool): Whether to notify staff.
+            notify_user (str | None): User ID to notify, if any.
+            event_type (EventType): Type of the event.
+            data (dict[str, Any]): Event payload data.
+        """
+
         if notify_staff:
-            target_channels.append("staff")
+            event = RealtimeEvent(
+                target="staff",
+                event_type=event_type,
+                event_payload=data,
+            )
+            self.db_session.add(event)
 
-        # 2. Build the event payload.
-        event_data = {
-            "role": message.role,  # Rendering hint for the frontend: AI or human.
-            "content": message.content,  # Message content shown in the frontend.
-            # Badge label in the frontend; keeps the badge updated in realtime.
-            "conversation_mode": conversation.mode,
-        }
+        if notify_user:
+            event = RealtimeEvent(
+                target=notify_user,
+                event_type=event_type,
+                event_payload=data,
+            )
+            self.db_session.add(event)
 
-        # 3. Iterate over target channels.
-        for target_channel in target_channels:
-            self.db_session.add(
-                RealtimeEvent(target=target_channel, data=event_data)
-            )  # 不会利用event_data，客服端只是作为一次信号，调用刷新工单列表接口
+    async def notify_save_ai_reply(
+        self,
+        conversation: Conversation,
+        message: Message,
+    ) -> None:
+        """
+        Handle an AI reply event for a conversation.
+
+        Args:
+            conversation (Conversation): The conversation object.
+            message (Message): The AI-generated message.
+        """
+        await self._add_event(
+            notify_staff=True,
+            notify_user=conversation.user_id,
+            event_type=EventType.NEW_MESSAGE,
+            data=message.to_dict(),
+        )

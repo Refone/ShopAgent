@@ -1,15 +1,25 @@
 import asyncio
 import os
-from typing import Any
 
 import httpx
 from sqlalchemy import select
 
+from customer_service.app.services.realtime import RealtimeService
 from customer_service.common.settings import get_settings
+from customer_service.common.utils import UUIDPrefix, get_uid, get_utcnow
 from customer_service.infra.logger import LOG
 from customer_service.infra.pgsql import AsyncSession, postgresql_session_factory
-from customer_service.schemas.entities import ConversationTurn, Message
-from customer_service.schemas.enums import TurnStatus
+from customer_service.schemas.ai import (
+    AgentRunRequest,
+    AgentRunResponse,
+    MessageContent,
+)
+from customer_service.schemas.entities import Conversation, ConversationTurn, Message
+from customer_service.schemas.enums import (
+    MessageRole,
+    MessageType,
+    TurnStatus,
+)
 
 
 class TurnWorker:
@@ -95,7 +105,7 @@ class TurnWorker:
 
     async def _build_ai_request_payload(
         self, session: AsyncSession, turn: ConversationTurn
-    ) -> dict[str, Any]:
+    ) -> AgentRunRequest:
         """Build the AI service request payload from a turn."""
 
         conversation_id = turn.conversation_id
@@ -128,104 +138,146 @@ class TurnWorker:
         )
         history_messages = list(reversed(result.scalars().all()))
 
-        return {
-            "conversation_id": conversation_id,
-            "turn_id": turn.id,
-            "turn_revision": turn.revision,
-            "messages": [
-                {
-                    "role": message.role,
-                    "type": message.message_type,
-                    "content": message.content,
-                }
+        return AgentRunRequest(
+            conversation_id=conversation_id,
+            turn_id=turn.id,
+            turn_revision=turn.revision,
+            messages=[
+                MessageContent(
+                    role=message.role,
+                    type=message.message_type,
+                    content=message.content,
+                )
                 for message in current_turn_messages
             ],
-            "history": [
-                {
-                    "role": history.role,
-                    "type": history.message_type,
-                    "content": history.content,
-                }
+            history=[
+                MessageContent(
+                    role=history.role,
+                    type=history.message_type,
+                    content=history.content,
+                )
                 for history in history_messages
             ],
-        }
+        )
 
-    async def _send_to_ai_service(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Send a claimed turn to the AI service and return its response."""
+    async def _send_to_ai_service(
+        self, payload: AgentRunRequest
+    ) -> AgentRunResponse | None:
+        """Send a claimed turn to the AI service and return its response.
+
+        Returns:
+            Parsed AgentRunResponse on success, or None when the call itself
+            failed (network error, non-2xx status, or unparseable body).
+        """
         LOG.info(f"Send AI Service request with payload: {payload}")
 
-        # Call the AI service.
         try:
             timeout = httpx.Timeout(self._settings.ai_timeout_seconds, connect=5)
             async with httpx.AsyncClient(timeout=timeout, trust_env=False) as client:
                 response = await client.post(
                     f"{self._settings.ai_service_url}/internal/v1/agent/runs",
                     # headers=headers,
-                    json=payload,
+                    json=payload.model_dump(mode="json"),
                 )
 
                 response.raise_for_status()
-                data = response.json()
-                if not isinstance(data, dict):
-                    raise TypeError(
-                        f"AI Service returned non-object JSON: {type(data).__name__}"
-                    )
-                return data
+
+                # 成功: 把 AI Service 返回的 JSON 解析为强类型对象,
+                # 与 _handle_ai_result 方法的参数类型保持一致
+                return AgentRunResponse.model_validate(response.json())
 
         except (httpx.HTTPError, TypeError, ValueError) as exc:
             LOG.exception(
-                f"Conversation {payload['conversation_id']} "
+                f"Conversation {payload.conversation_id} "
                 f"failed to call AI service: {exc}"
             )
-            return {"status": "failed", "error": str(exc)}
+            # AI Service 调用失败, 返回 None 表示没有有效结果
+            return None
 
     async def _handle_ai_result(
         self,
         session: AsyncSession,
         turn: ConversationTurn,
-        ai_result: dict[str, Any],
+        ai_result: AgentRunResponse,
     ) -> None:
         """Handle the AI service response.
 
         Relock the turn to check whether the result is still valid. A user
         interjection increments the revision, in which case the turn is moved
         back to COLLECTING and processed again with the new messages.
+
+        AI Message reply persistence and Event notification happen concurrently.
+
+        db commit not in this method, it should be handled by the caller.
         """
         LOG.info(f"AI service returned result: {ai_result}")
 
         # 锁定轮次行，避免处理结果期间用户继续追加消息
         result = await session.execute(
-            select(ConversationTurn)
-            .where(ConversationTurn.id == turn.id)
-            .with_for_update(of=ConversationTurn)
+            select(Conversation, ConversationTurn)
+            .where(
+                ConversationTurn.id == turn.id,
+                Conversation.id == turn.conversation_id,
+            )
+            .with_for_update(of=[ConversationTurn, Conversation])
         )
-        now_turn = result.scalar_one_or_none()
+        row = result.one_or_none()
 
-        if now_turn is None:
-            LOG.warning(f"Turn {turn.id} no longer exists, discard AI result")
+        if row is None:
+            LOG.warning(
+                f"Conversation {turn.conversation_id} Turn {turn.id} no longer exists, discard AI result"
+            )
             await session.rollback()
             return
 
-        if now_turn.status != TurnStatus.RUNNING:
-            LOG.warning(
-                f"Turn {turn.id} status changed to {now_turn.status}, discard AI result"
-            )
-            return
+        now_conv, now_turn = row
 
-        # AI Service 调用失败时标记 FAILED，避免轮次被反复领取
-        if ai_result.get("status") != "success":
+        if ai_result is None:
+            # [转人工] AI Service 调用失败时标记 FAILED，并转人工
             now_turn.status = TurnStatus.FAILED
-            LOG.warning(f"Turn {turn.id} AI service failed: {ai_result}")
+            LOG.warning(f"Turn {turn.id} AI service failed")
+            # FIXME: 人工客服兜底
             return
 
-        # 用户插话产生了新的 revision，当前结果已过期，退回 COLLECTING 重新处理
-        if ai_result.get("revision") != now_turn.revision:
+        # [丢弃] 用户插话，revision 发生变化，当前结果已过期，退回 COLLECTING 重新处理
+        if ai_result.revision != now_turn.revision:
             LOG.info(
                 f"Turn {turn.id} revision changed "
-                f"{ai_result.get('revision')} -> {now_turn.revision}, requeue"
+                f"{ai_result.revision} -> {now_turn.revision}, requeue"
             )
             now_turn.status = TurnStatus.COLLECTING
             return
 
-        # FIXME: ai-service 尚未定义落库契约，AI 回答暂不写回消息表。
+        # [写入 AI 回复] AI Service 调用成功
         now_turn.status = TurnStatus.COMPLETED
+
+        await self._save_and_notify(session, now_conv, now_turn, ai_result)
+
+    async def _save_and_notify(
+        self,
+        session: AsyncSession,
+        conversation: Conversation,
+        turn: ConversationTurn,
+        ai_result: AgentRunResponse,
+    ) -> None:
+        """Save the AI message to the database."""
+
+        now = get_utcnow()
+
+        ai_message = Message(
+            uuid=get_uid(UUIDPrefix.MESSAGE),
+            conversation_id=conversation.id,
+            turn_id=turn.id,
+            role=MessageRole.AI,
+            message_type=MessageType.TEXT,
+            content=ai_result.model_dump(),
+            created_at=now,
+        )
+
+        session.add(ai_message)
+        await session.flush()  # 有 id 生成，提前 flush 一遍
+
+        conversation.update_last_active(now)
+
+        realtime_service = RealtimeService(session)
+        await realtime_service.notify_save_ai_reply(conversation, ai_message)

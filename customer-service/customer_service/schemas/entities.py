@@ -6,9 +6,10 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from customer_service.common.settings import get_settings
-from customer_service.common.utils import get_uid, get_utcnow
+from customer_service.common.utils import UUIDPrefix, get_uid, get_utcnow
 from customer_service.schemas.enums import (
     ConversationMode,
+    EventType,
     MessageType,
     TurnStatus,
 )
@@ -53,7 +54,7 @@ class Conversation(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     uuid: Mapped[str] = mapped_column(
-        String(80), unique=True, default=lambda: get_uid("conv")
+        String(80), unique=True, default=lambda: get_uid(UUIDPrefix.CONVERSATION)
     )
     user_id: Mapped[str] = mapped_column(String(40), index=True)
     mode: Mapped[str] = mapped_column(
@@ -66,10 +67,10 @@ class Conversation(Base):
         DateTime(timezone=True), default=get_utcnow, onupdate=get_utcnow
     )
 
-    def update_last_active(self) -> None:
+    def update_last_active(self, now: datetime | None = None) -> None:
         """Update the last active time to now (UTC); used to detect expiration."""
 
-        self.last_active_at = get_utcnow()
+        self.last_active_at = now or get_utcnow()
 
     def is_expired(
         self,
@@ -131,7 +132,9 @@ class Message(Base):
         index=True,
     )
     role: Mapped[str] = mapped_column(String(20))
-    message_type: Mapped[str] = mapped_column(String(20), default=MessageType.TEXT)
+    message_type: Mapped[MessageType] = mapped_column(
+        String(20), default=MessageType.TEXT
+    )
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
@@ -175,7 +178,7 @@ class ConversationTurn(Base):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     uuid: Mapped[str] = mapped_column(
-        String(80), unique=True, default=lambda: get_uid("turn")
+        String(80), unique=True, default=lambda: get_uid(UUIDPrefix.TURN)
     )
     conversation_id: Mapped[int] = mapped_column(
         BigInteger,
@@ -201,7 +204,8 @@ class RealtimeEvent(Base):
     Attributes:
         id: 64-bit auto-increment event primary key.
         target: Target channel; currently a user ID or the staff public channel.
-        data: JSONB event payload to publish.
+        event_type: Type of the event, corresponding to EventType enum.
+        event_payload: JSONB event payload to publish.
         created_at: Event creation time in UTC with timezone.
         published_at: Publish time; null means not yet marked as published.
     """
@@ -210,10 +214,19 @@ class RealtimeEvent(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     target: Mapped[str] = mapped_column(String(80), index=True)
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    event_type: Mapped[EventType] = mapped_column(String(30), index=True)
+    event_payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), index=True
     )
+
+
+if __name__ == "__main__":
+    from asyncio import run
+
+    from customer_service.scripts.init_db import reset_database
+
+    run(reset_database())

@@ -37,7 +37,6 @@ class AgentRunRequest(BaseModel):
 
 
 class AgentRunResponse(BaseModel):
-    status: str = Field(description="Response status.")
     revision: int = Field(description="Turn revision, used to detect stale results.")
     reply_type: ReplyType = Field(description="Reply type, see the ReplyType enum.")
     reply_text: str = Field(description="Reply text that can be shown to the user.")

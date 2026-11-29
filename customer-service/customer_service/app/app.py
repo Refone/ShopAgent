@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from customer_service.app.routers import chat
+from customer_service.app.routers import chat, realtime
 from customer_service.common.settings import get_settings
 from customer_service.infra.logger import LOG
 from customer_service.workers.turn_worker import TurnWorker
@@ -33,4 +33,5 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(chat.chat_router)
+app.include_router(chat.router)
+app.include_router(realtime.router)
