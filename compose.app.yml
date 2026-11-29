@@ -1,20 +1,20 @@
-# ShopAgent app 侧服务（customer-service / ai-service / workers）
+# ShopAgent app 侧服务（customer-service / ai-service / 外挂 workers）
 #
-# PostgreSQL / Redis 复用 ecommerce-service/compose.yml 的容器，通过 external
-# 网络连接；因此需要先启动 ecommerce 项目的 infra（deploy.py 会自动处理）。
+# 两个组件镜像：customer-service（web + turn/event worker 三个容器共用）
+# 与 ai-service（deploy.py 构建，Dockerfile 见 docker/<component>.Dockerfile，
+# 依赖共享基础镜像 shopagent/backend-base）。turn-worker / event-worker
+# 是 customer-service 的外挂进程，用 command 覆盖从同一镜像启动。
+# PostgreSQL / Redis 复用 ecommerce-service/compose.yml 的容器，
+# 通过 external 网络连接；因此需要先启动 ecommerce 项目的 infra
+# （deploy.py 会自动处理）。
 # 环境变量统一来自仓库顶层 .env，启动时显式指定：
-# docker compose --env-file ../.env up -d --build
+# docker compose --env-file ../.env up -d
 name: shopagent-app
 
 services:
   customer-service:
-    build:
-      context: .
-      dockerfile: docker/shopagent.Dockerfile
-      args:
-        MEMBER: customer-service
-        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
     image: shopagent/customer-service:latest
+    pull_policy: never
     container_name: shopagent-customer-service
     restart: unless-stopped
     command:
@@ -61,13 +61,8 @@ services:
       start_period: 15s
 
   ai-service:
-    build:
-      context: .
-      dockerfile: docker/shopagent.Dockerfile
-      args:
-        MEMBER: ai-service
-        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
     image: shopagent/ai-service:latest
+    pull_policy: never
     container_name: shopagent-ai-service
     restart: unless-stopped
     command:
@@ -104,16 +99,11 @@ services:
       start_period: 15s
 
   turn-worker:
-    build:
-      context: .
-      dockerfile: docker/shopagent.Dockerfile
-      args:
-        MEMBER: workers
-        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
-    image: shopagent/turn-worker:latest
+    image: shopagent/customer-service:latest
+    pull_policy: never
     container_name: shopagent-turn-worker
     restart: unless-stopped
-    command: ["python", "-m", "workers.turn_worker"]
+    command: ["python", "-m", "customer_service.workers.turn_worker"]
     environment:
       APP_NAME: turn-worker
       POSTGRES_HOST: ecommerce-postgres
@@ -131,16 +121,11 @@ services:
       TURN_WORKER_PULL_INTERVAL_MS: ${TURN_WORKER_PULL_INTERVAL_MS:-2000}
 
   event-worker:
-    build:
-      context: .
-      dockerfile: docker/shopagent.Dockerfile
-      args:
-        MEMBER: workers
-        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
-    image: shopagent/event-worker:latest
+    image: shopagent/customer-service:latest
+    pull_policy: never
     container_name: shopagent-event-worker
     restart: unless-stopped
-    command: ["python", "-m", "workers.event_worker"]
+    command: ["python", "-m", "customer_service.workers.event_worker"]
     environment:
       APP_NAME: event-worker
       POSTGRES_HOST: ecommerce-postgres

@@ -20,6 +20,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    defaults:
+      run:
+        working-directory: backend
+
     services:
       postgres:
         image: postgres:16-alpine
@@ -59,8 +63,8 @@ jobs:
           cache-dependency-glob: "uv.lock"
 
       - name: Install dependencies
-        # uv workspace：安装全部成员（含 customer-service / shopagent）与 dev 依赖
-        run: uv sync --frozen --all-packages --dev
+        # backend 是 uv workspace（各服务 / workers / 公共库为独立成员包）
+        run: uv sync --frozen --dev
 
       - name: Create database tables
         run: .venv/bin/python -m shopagent.scripts.init_db -y

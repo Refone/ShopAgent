@@ -1,0 +1,6 @@
+# ecommerce-service 行宽 100（与仓库其余部分 88 不同，见 AGENTS.md）。
+line-length = 100
+target-version = "py312"
+
+[lint]
+extend-select = ["I"]

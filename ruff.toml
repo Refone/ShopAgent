@@ -1,0 +1,9 @@
+# ShopAgent 统一 Ruff 配置（backend 与仓库根脚本通用）。
+# ecommerce-service 行宽 100，见 backend/ecommerce-service/ruff.toml。
+line-length = 88
+
+[lint]
+extend-select = ["I"]
+
+[lint.isort]
+known-first-party = ["ai_service", "customer_service", "ecommerce_service", "shopagent"]

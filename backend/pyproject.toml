@@ -1,0 +1,16 @@
+# ShopAgent 后端 uv workspace 根：只负责声明成员与共享开发依赖，自身不是发行包。
+# 各成员各自声明自身依赖，供各组件镜像按需安装：
+#   uv export --package <成员名> 只导出该成员的依赖闭包。
+[tool.uv.workspace]
+members = [
+    "packages/shopagent",
+    "customer-service",
+    "ai-service",
+    "ecommerce-service",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff==0.17.6",
+]

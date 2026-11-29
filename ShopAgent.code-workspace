@@ -4,13 +4,7 @@
       "path": ".",
     },
     {
-      "path": "ecommerce-service",
-    },
-    {
-      "path": "customer-service",
-    },
-    {
-      "path": "ai-service",
+      "path": "backend",
     },
   ],
   "settings": {
@@ -19,6 +13,7 @@
     "files.trimFinalNewlines": true,
 
     "files.exclude": {
+      "**/__init__.py": true,
       "**/.pytest_cache": true,
       "**/__pycache__": true,
       "**/.venv": true,
@@ -33,14 +28,16 @@
     },
 
     "python.analysis.extraPaths": [
-      "${workspaceFolder:ecommerce-service}",
-      "${workspaceFolder:customer-service}",
-      "${workspaceFolder:ai-service}",
+      "${workspaceFolder:backend}/packages/shopagent",
+      "${workspaceFolder:backend}/customer-service",
+      "${workspaceFolder:backend}/ai-service",
+      "${workspaceFolder:backend}/ecommerce-service",
+      "${workspaceFolder:backend}/workers",
     ],
     "python.analysis.autoImportCompletions": true,
 
     "terminal.integrated.env.osx": {
-      "PYTHONPATH": "${workspaceFolder:ecommerce-service}:${workspaceFolder:customer-service}:${workspaceFolder:ai-service}",
+      "PYTHONPATH": "${workspaceFolder:backend}/packages/shopagent:${workspaceFolder:backend}/customer-service:${workspaceFolder:backend}/ai-service:${workspaceFolder:backend}/ecommerce-service:${workspaceFolder:backend}/workers",
     },
 
     "[python]": {

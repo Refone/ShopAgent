@@ -44,7 +44,8 @@ ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT / ".env"
 ENV_EXAMPLE = ROOT / ".env.example"
 
-ECOMMERCE_DIR = ROOT / "ecommerce-service"
+BACKEND_DIR = ROOT / "backend"
+ECOMMERCE_DIR = BACKEND_DIR / "ecommerce-service"
 FRONTEND_DIR = ROOT / "frontend"
 USER_FRONTEND_DIR = FRONTEND_DIR / "user-frontend"
 ADMIN_FRONTEND_DIR = FRONTEND_DIR / "admin-frontend"
@@ -280,12 +281,18 @@ def _validate_config() -> None:
 
     required_paths = (
         ENV_EXAMPLE,
-        ROOT / "pyproject.toml",
-        ROOT / "uv.lock",
+        BACKEND_DIR / "pyproject.toml",
+        BACKEND_DIR / "uv.lock",
+        BACKEND_DIR / "packages" / "shopagent" / "pyproject.toml",
+        BACKEND_DIR / "customer-service" / "pyproject.toml",
+        BACKEND_DIR / "ai-service" / "pyproject.toml",
+        BACKEND_DIR / "ecommerce-service" / "pyproject.toml",
         COMPOSE_FILE,
         APP_COMPOSE_FILE,
-        ECOMMERCE_DIR / "Dockerfile",
-        ROOT / "docker" / "shopagent.Dockerfile",
+        ROOT / "docker" / "base.Dockerfile",
+        ROOT / "docker" / "ecommerce-service.Dockerfile",
+        ROOT / "docker" / "customer-service.Dockerfile",
+        ROOT / "docker" / "ai-service.Dockerfile",
         USER_FRONTEND_DIR / "package.json",
         ADMIN_FRONTEND_DIR / "package.json",
     )
@@ -857,47 +864,114 @@ def _start_background(
 # ---------------------------------------------------------------------------
 
 
+# 组件 -> (Dockerfile 文件名, 镜像 tag)；每个组件独立构建为独立镜像，
+# Dockerfile 位于 docker/<component>.Dockerfile，依赖共享 shopagent/backend-base。
+_BACKEND_COMPONENTS: dict[str, tuple[str, str]] = {
+    "ecommerce-service": (
+        "ecommerce-service.Dockerfile",
+        "shopagent/ecommerce-service:latest",
+    ),
+    "customer-service": (
+        "customer-service.Dockerfile",
+        "shopagent/customer-service:latest",
+    ),
+    "ai-service": (
+        "ai-service.Dockerfile",
+        "shopagent/ai-service:latest",
+    ),
+}
+
+
+def _build_base_image() -> None:
+    """构建共享基础镜像 shopagent/backend-base:latest（OS + 第三方依赖，无业务代码）。
+
+    三个组件镜像都以它为 FROM 基础，依赖层只构建一次。
+    构建上下文是仓库根；镜像源由 .env 的 PIP_MIRROR_HOST 控制，
+    腾讯云服务器传 mirrors.tencentyun.com（内网）。
+    """
+
+    _require_docker()
+    _run(
+        [
+            "docker",
+            "build",
+            "-f",
+            str(ROOT / "docker" / "base.Dockerfile"),
+            "--build-arg",
+            f"PIP_MIRROR_HOST={env('PIP_MIRROR_HOST', 'mirrors.aliyun.com')}",
+            "-t",
+            "shopagent/backend-base:latest",
+            str(ROOT),
+        ],
+        cwd=ROOT,
+    )
+
+
+def _build_component_image(component: str) -> None:
+    """构建单个组件镜像（各组件使用独立的 Dockerfile）。
+
+    组件镜像自行安装自身依赖闭包，镜像源同样由 PIP_MIRROR_HOST 控制。
+    """
+
+    _require_docker()
+    dockerfile, image = _BACKEND_COMPONENTS[component]
+    _run(
+        [
+            "docker",
+            "build",
+            "-f",
+            str(ROOT / "docker" / dockerfile),
+            "--build-arg",
+            f"PIP_MIRROR_HOST={env('PIP_MIRROR_HOST', 'mirrors.aliyun.com')}",
+            "-t",
+            image,
+            str(ROOT),
+        ],
+        cwd=ROOT,
+    )
+
+
 def build_ecommerce_service() -> bool:
-    """Build the ecommerce service."""
+    """Build the ecommerce service（独立组件镜像）。"""
 
     _prepare()
-    _require_docker()
     _section("构建 ecommerce-service")
-    _compose("build", "app")
+    _build_base_image()
+    _build_component_image("ecommerce-service")
     _ok("ecommerce-service 镜像构建完成")
     return True
 
 
 def build_customer_service() -> bool:
-    """Build the customer service image."""
+    """Build the customer service（独立组件镜像）。"""
 
     _prepare()
-    _require_docker()
     _section("构建 customer-service")
-    _app_compose("build", "customer-service")
+    _build_base_image()
+    _build_component_image("customer-service")
     _ok("customer-service 镜像构建完成")
     return True
 
 
 def build_ai_service() -> bool:
-    """Build the AI service image."""
+    """Build the AI service（独立组件镜像）。"""
 
     _prepare()
-    _require_docker()
     _section("构建 ai-service")
-    _app_compose("build", "ai-service")
+    _build_base_image()
+    _build_component_image("ai-service")
     _ok("ai-service 镜像构建完成")
     return True
 
 
 def build_workers() -> bool:
-    """Build the worker images."""
+    """Build the workers（外挂于 customer-service 镜像，随其一起构建）。"""
 
     _prepare()
-    _require_docker()
-    _section("构建 workers")
-    _app_compose("build", "turn-worker", "event-worker")
-    _ok("workers 镜像构建完成")
+    _section("构建 workers（customer-service 镜像）")
+    _build_base_image()
+    _build_component_image("customer-service")
+    _ok("workers（customer-service 镜像）构建完成")
     return True
 
 
@@ -1139,10 +1213,10 @@ def deploy_ecommerce_service(rebuild: bool = True) -> bool:
     _require_docker()
     _section("部署 ecommerce-service")
 
-    args = ["up", "-d"]
     if rebuild:
-        args.append("--build")
-    _compose(*args)
+        _build_base_image()
+        _build_component_image("ecommerce-service")
+    _compose("up", "-d")
 
     host = env("ECOMMERCE_SERVICE_HOST", "127.0.0.1")
     port = env_int("ECOMMERCE_SERVICE_PORT", 18001)
@@ -1595,8 +1669,14 @@ class _Spec(_Target):
 
 _SPECS = (
     _Spec("ecommerce", "ecommerce-service", "ecommerce-service", "ecommerce", "app"),
-    _Spec("customer", "customer-service", "customer-service", "customer"),
-    _Spec("ai", "ai-service", "ai-service", "ai"),
+    _Spec(
+        "customer",
+        "customer-service",
+        "customer-service",
+        "customer",
+        "customer-service",
+    ),
+    _Spec("ai", "ai-service", "ai-service", "ai", "ai-service"),
     _Spec("turn-worker", "turn-worker", "turn-worker", "worker", "turn-worker"),
     _Spec("event-worker", "event-worker", "event-worker", "worker", "event-worker"),
     _Spec(
@@ -1652,7 +1732,7 @@ _HEALTH_PATH = {
 
 # Compose service -> (image, container name); fallback when compose config is unavailable
 _COMPOSE_DEFAULTS = {
-    "app": ("ecommerce-customer-service-app:latest", "ecommerce-app"),
+    "app": ("shopagent/ecommerce-service:latest", "ecommerce-app"),
     "postgres": ("pgvector/pgvector:pg16", "ecommerce-postgres"),
     "redis": ("redis:7.4-alpine", "ecommerce-redis"),
     "customer-service": (
@@ -1660,8 +1740,8 @@ _COMPOSE_DEFAULTS = {
         "shopagent-customer-service",
     ),
     "ai-service": ("shopagent/ai-service:latest", "shopagent-ai-service"),
-    "turn-worker": ("shopagent/turn-worker:latest", "shopagent-turn-worker"),
-    "event-worker": ("shopagent/event-worker:latest", "shopagent-event-worker"),
+    "turn-worker": ("shopagent/customer-service:latest", "shopagent-turn-worker"),
+    "event-worker": ("shopagent/customer-service:latest", "shopagent-event-worker"),
 }
 _COMPOSE_META: dict[str, tuple[str, str]] | None = None
 
