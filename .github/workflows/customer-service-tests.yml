@@ -20,10 +20,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    defaults:
-      run:
-        working-directory: customer-service
-
     services:
       postgres:
         image: postgres:16-alpine
@@ -40,10 +36,16 @@ jobs:
           --health-retries 10
 
     env:
+      APP_NAME: customer-service
       JWT_SECRET: ecommerce-secret
       JWT_ALGORITHM: HS256
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: customer_service
+      POSTGRES_PASSWORD: customer_service
+      CUSTOMER_SERVICE_DB: customer_service
       CUSTOMER_SERVICE_HOST: 127.0.0.1
-      CUSTOMER_SERVICE_PORT: 18000
+      CUSTOMER_SERVICE_PORT: "18000"
 
     steps:
       - name: Checkout
@@ -54,14 +56,14 @@ jobs:
         with:
           python-version: "3.12"
           enable-cache: true
-          working-directory: customer-service
           cache-dependency-glob: "uv.lock"
 
       - name: Install dependencies
-        run: uv sync --frozen
+        # uv workspace：安装全部成员（含 customer-service / shopagent）与 dev 依赖
+        run: uv sync --frozen --all-packages --dev
 
       - name: Create database tables
-        run: .venv/bin/python -m customer_service.scripts.init_db -y
+        run: .venv/bin/python -m shopagent.scripts.init_db -y
 
       - name: Run tests
         run: |
@@ -88,7 +90,7 @@ jobs:
             exit 1
           fi
 
-          .venv/bin/pytest tests -v
+          .venv/bin/pytest customer-service/tests -v
 
       - name: Show customer-service log
         if: failure()

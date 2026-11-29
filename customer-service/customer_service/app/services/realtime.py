@@ -2,8 +2,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from customer_service.schemas.entities import Conversation, Message, RealtimeEvent
-from customer_service.schemas.enums import EventType
+from shopagent.schemas.entities import Conversation, Message, RealtimeEvent
+from shopagent.schemas.enums import EventType
 
 
 class RealtimeService:

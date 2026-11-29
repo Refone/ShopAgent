@@ -2,7 +2,7 @@ from functools import lru_cache
 
 import redis.asyncio as redis
 
-from customer_service.common.settings import get_settings
+from shopagent.common.settings import get_settings
 
 
 @lru_cache

@@ -13,7 +13,7 @@ name: Deploy
 #   DEPLOY_KNOWN_HOSTS 固定主机指纹（推荐）
 #
 # 服务器要求：仓库已 clone 到 DEPLOY_PATH，且 SSH 用户可直接使用
-# docker compose v2、uv、Node.js 18+、npm、Python 3.10+、git。
+# docker compose v2、Node.js 18+、npm、Python 3.10+、git。
 # 云服务器安全组需允许 GitHub Actions runner 访问 SSH 端口。
 on:
   push:
@@ -177,14 +177,14 @@ jobs:
           fi
 
           missing=()
-          for command in git python3 docker uv node npm; do
+          for command in git python3 docker node npm; do
             if ! command -v "$command" >/dev/null 2>&1; then
               missing+=("$command")
             fi
           done
           if [ "${#missing[@]}" -ne 0 ]; then
             echo "::error::服务器缺少命令：${missing[*]}"
-            echo "需要 Docker（含 Compose v2）、uv、Node.js 18+、npm、Python 3.10+、git。"
+            echo "需要 Docker（含 Compose v2）、Node.js 18+、npm、Python 3.10+、git。"
             exit 1
           fi
 
@@ -210,7 +210,7 @@ jobs:
             exit 1
           fi
 
-          echo "远程环境：$(python3 --version 2>&1) / node $node_version / $(uv --version) / $(git --version)"
+          echo "远程环境：$(python3 --version 2>&1) / node $node_version / $(git --version)"
           REMOTE
 
       - name: Update source code

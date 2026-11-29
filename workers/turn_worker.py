@@ -1,56 +1,53 @@
+"""Turn Worker 独立进程：认领 COLLECTING 轮次并派发给 AI Service。"""
+
+# 必须在导入 shopagent.infra.logger 之前设置 APP_NAME，
+# logger 在 import 时即按 app_name 初始化（见 common/settings.py）。
+
 import asyncio
 import os
+
+os.environ.setdefault("APP_NAME", "turn-worker")
 
 import httpx
 from sqlalchemy import select
 
 from customer_service.app.services.realtime import RealtimeService
-from customer_service.common.settings import get_settings
-from customer_service.common.utils import UUIDPrefix, get_uid, get_utcnow
-from customer_service.infra.logger import LOG
-from customer_service.infra.pgsql import AsyncSession, postgresql_session_factory
-from customer_service.schemas.ai import (
+from shopagent.common.settings import get_settings
+from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
+from shopagent.infra.logger import LOG
+from shopagent.infra.pgsql import AsyncSession, postgresql_session_factory
+from shopagent.schemas.ai import (
     AgentRunRequest,
     AgentRunResponse,
     MessageContent,
 )
-from customer_service.schemas.entities import Conversation, ConversationTurn, Message
-from customer_service.schemas.enums import (
+from shopagent.schemas.entities import Conversation, ConversationTurn, Message
+from shopagent.schemas.enums import (
     MessageRole,
     MessageType,
     TurnStatus,
 )
+from workers.base import BaseWorker
 
 
-class TurnWorker:
+class TurnWorker(BaseWorker):
     """Claim conversation turns and dispatch them to the AI service."""
 
     HISTORY_TRACE_LIMIT: int = 20
     """Maximum number of historical messages to look back."""
 
     def __init__(self):
-        self._worker_id = str(os.getpid())
+        super().__init__()
         self._settings = get_settings()
         self._session_factory = postgresql_session_factory
         self._interval_ms = self._settings.turn_worker_pull_interval_ms
 
-    async def start(self) -> None:
-        """Start the turn worker."""
+    @property
+    def interval_ms(self) -> int:
+        """Poll interval between empty ticks."""
+        return self._interval_ms
 
-        while True:
-            try:
-                processed = await self._claim_turn_and_process()
-            except asyncio.CancelledError:
-                raise
-            # 兜底所有异常，保证轮询任务不会因单个轮次失败而退出
-            except Exception as exc:  # noqa: BLE001
-                LOG.exception(f"TurnWorker on exception: {exc}")
-                processed = False
-
-            if not processed:
-                await asyncio.sleep(self._interval_ms / 1000)
-
-    async def _claim_turn_and_process(self) -> bool:
+    async def tick(self) -> bool:
         """Claim and process one conversation turn.
 
         Returns:
@@ -281,3 +278,13 @@ class TurnWorker:
 
         realtime_service = RealtimeService(session)
         await realtime_service.notify_save_ai_reply(conversation, ai_message)
+
+
+def main() -> None:
+    """Worker process entry point."""
+    worker = TurnWorker()
+    asyncio.run(worker.run(worker.interval_ms))
+
+
+if __name__ == "__main__":
+    main()

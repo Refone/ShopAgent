@@ -5,7 +5,7 @@ import os
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from customer_service.common.settings import get_settings
+from shopagent.common.settings import get_settings
 
 # ANSI color codes
 COLORS = {
@@ -41,7 +41,9 @@ DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 # 业务日志专用 logger。Handler 只挂在它上面，不改动 root：
 # 第三方库（如 httpcore/httpx）的日志仍冒泡到默认 WARNING 的 root，
 # 它们的 DEBUG/INFO 在 isEnabledFor 阶段就会被丢弃。
-PROJECT_LOGGER_NAME = "app"
+# logger 名由 APP_NAME 环境变量决定（见 common/settings.py），
+# 使 customer-service / ai-service / workers 各进程拥有独立日志通道。
+PROJECT_LOGGER_NAME = get_settings().app_name
 
 
 class ColorFormatter(logging.Formatter):
@@ -155,8 +157,8 @@ def setup_logger() -> None:
     """Initialize the console and daily-file log handlers from settings."""
 
     settings = get_settings()
-    file_level = _resolve_level(settings.customer_service_log_file_level)
-    console_level = _resolve_level(settings.customer_service_log_console_level)
+    file_level = _resolve_level(settings.log_file_level)
+    console_level = _resolve_level(settings.log_console_level)
 
     project_logger = logging.getLogger(PROJECT_LOGGER_NAME)
     # 先按两个通道中更低的阈值放行，再由各 Handler 自己过滤
@@ -178,12 +180,12 @@ def setup_logger() -> None:
     if file_handler is None:
         try:
             file_handler = DailyFileHandler(
-                directory=settings.log_dir,
-                retention_days=settings.customer_service_log_retention_days,
+                directory=settings.resolved_log_dir,
+                retention_days=settings.log_retention_days,
             )
         except (OSError, ValueError) as exc:
             project_logger.warning(
-                f"Failed to create log directory {settings.log_dir}, "
+                f"Failed to create log directory {settings.resolved_log_dir}, "
                 f"skipping file logging: {exc}"
             )
             return

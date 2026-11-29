@@ -1,0 +1,1 @@
+"""AI Service FastAPI application."""

@@ -6,9 +6,9 @@ from urllib.parse import quote
 from pydantic import BeforeValidator, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+# 仓库根目录：packages/shopagent/shopagent/common/settings.py 向上 4 层
+PROJECT_ROOT = Path(__file__).resolve().parents[4]
 ENV_FILE = PROJECT_ROOT / ".env"
-DEFAULT_LOG_DIR = PROJECT_ROOT / "var" / "logs" / "customer-service"
 
 LogLevel = Annotated[
     Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
@@ -39,6 +39,10 @@ def _frontend_origins(host: str, port: int) -> list[str]:
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+
+    # 进程身份。决定业务 logger 名称与默认日志目录 var/logs/{app_name}，
+    # 由启动方（deploy.py / Docker compose / main.py）注入。
+    app_name: str = Field("shopagent", description="Process identity for logging.")
 
     # PostgreSQL
     postgres_host: str = Field("127.0.0.1", description="PostgreSQL host.")
@@ -86,38 +90,45 @@ class Settings(BaseSettings):
         2000, description="Polling interval for the turn worker."
     )
 
-    # Logging
-    customer_service_log_dir: str = Field(
+    # Logging（按进程通用，配合 app_name 使用）
+    log_dir: str = Field(
         "",
         description=(
             "Log file output directory; relative paths are resolved from the "
-            "project root. Defaults to var/logs/customer-service."
+            "project root. Defaults to var/logs/{app_name}."
         ),
     )
-    customer_service_log_file_level: LogLevel = Field(
+    log_file_level: LogLevel = Field(
         "DEBUG", description="Minimum level for the file log handler."
     )
-    customer_service_log_console_level: LogLevel = Field(
+    log_console_level: LogLevel = Field(
         "INFO", description="Minimum level for the console log handler."
     )
-    customer_service_log_retention_days: int = Field(
+    log_retention_days: int = Field(
         3, ge=1, description="Number of days to keep log files."
     )
 
+    # AI Service
+    # 既是 ai-service 自身的绑定地址，也是 customer-service / workers 调用它的地址
     ai_timeout_seconds: int = Field(
         30, description="Timeout for requests to the AI service, in seconds."
     )
     ai_service_host: str = Field("127.0.0.1", description="AI service host.")
     ai_service_port: int = Field(18002, description="AI service port.")
 
+    # Redis
     redis_host: str = Field("127.0.0.1", description="Redis host.")
     redis_port: int = Field(6379, description="Redis port.")
 
     @property
-    def log_dir(self) -> Path:
-        """Log file output directory, falling back to the project default."""
-        configured = self.customer_service_log_dir.strip()
-        directory = Path(configured).expanduser() if configured else DEFAULT_LOG_DIR
+    def resolved_log_dir(self) -> Path:
+        """Log file output directory, falling back to var/logs/{app_name}."""
+        configured = self.log_dir.strip()
+        directory = (
+            Path(configured).expanduser()
+            if configured
+            else PROJECT_ROOT / "var" / "logs" / self.app_name
+        )
         if not directory.is_absolute():
             directory = PROJECT_ROOT / directory
         return directory
@@ -169,3 +180,4 @@ if __name__ == "__main__":
 
     print(settings.postgres_url)
     print(settings.ai_service_url)
+    print(settings.resolved_log_dir)

@@ -45,22 +45,22 @@ ENV_FILE = ROOT / ".env"
 ENV_EXAMPLE = ROOT / ".env.example"
 
 ECOMMERCE_DIR = ROOT / "ecommerce-service"
-CUSTOMER_DIR = ROOT / "customer-service"
-AI_DIR = ROOT / "ai-service"
 FRONTEND_DIR = ROOT / "frontend"
 USER_FRONTEND_DIR = FRONTEND_DIR / "user-frontend"
 ADMIN_FRONTEND_DIR = FRONTEND_DIR / "admin-frontend"
 
 COMPOSE_FILE = ECOMMERCE_DIR / "compose.yml"
+APP_COMPOSE_FILE = ROOT / "compose.app.yml"
 RUN_DIR = ROOT / "var" / "run"
 TMP_DIR = ROOT / "var" / "tmp"
 DEPLOY_LOG_DIR = ROOT / "var" / "logs" / "deploy"
 
-ALL_COMPONENTS = ("ecommerce", "customer", "ai", "frontend")
+ALL_COMPONENTS = ("ecommerce", "customer", "ai", "workers", "frontend")
 COMPONENT_ALIASES = {
     "ecommerce-service": "ecommerce",
     "customer-service": "customer",
     "ai-service": "ai",
+    "worker": "workers",
     "frontends": "frontend",
 }
 
@@ -95,21 +95,6 @@ REQUIRED_ENV = (
     "ADMIN_FRONTEND_HOST",
     "ADMIN_FRONTEND_PORT",
 )
-
-CREATE_CUSTOMER_TABLES_CODE = """
-import asyncio
-
-from customer_service.infra.pgsql import POSTGRESQL_ENGINE
-from customer_service.schemas.entities import Base
-
-
-async def main() -> None:
-    async with POSTGRESQL_ENGINE.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-
-
-asyncio.run(main())
-"""
 
 _COLOR_ENABLED = (
     sys.stdout.isatty()
@@ -295,9 +280,12 @@ def _validate_config() -> None:
 
     required_paths = (
         ENV_EXAMPLE,
+        ROOT / "pyproject.toml",
+        ROOT / "uv.lock",
         COMPOSE_FILE,
+        APP_COMPOSE_FILE,
         ECOMMERCE_DIR / "Dockerfile",
-        CUSTOMER_DIR / "pyproject.toml",
+        ROOT / "docker" / "shopagent.Dockerfile",
         USER_FRONTEND_DIR / "package.json",
         ADMIN_FRONTEND_DIR / "package.json",
     )
@@ -481,6 +469,7 @@ def _compose(
     check: bool = True,
     announce: bool = True,
 ) -> subprocess.CompletedProcess[str]:
+    """Run docker compose against ecommerce-service/compose.yml（infra + ecommerce）。"""
     return _run(
         [
             "docker",
@@ -498,6 +487,30 @@ def _compose(
     )
 
 
+def _app_compose(
+    *args: str,
+    capture: bool = False,
+    check: bool = True,
+    announce: bool = True,
+) -> subprocess.CompletedProcess[str]:
+    """Run docker compose against compose.app.yml（customer / ai / workers）。"""
+    return _run(
+        [
+            "docker",
+            "compose",
+            "--env-file",
+            str(ENV_FILE),
+            "-f",
+            str(APP_COMPOSE_FILE),
+            *args,
+        ],
+        cwd=ROOT,
+        capture=capture,
+        check=check,
+        announce=announce,
+    )
+
+
 def _compose_service_running(service: str) -> bool:
     result = _compose("ps", "-q", service, capture=True, check=False, announce=False)
     return result.returncode == 0 and bool(result.stdout.strip())
@@ -505,6 +518,20 @@ def _compose_service_running(service: str) -> bool:
 
 def _compose_image_exists(service: str) -> bool:
     result = _compose(
+        "images", "-q", service, capture=True, check=False, announce=False
+    )
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def _app_compose_service_running(service: str) -> bool:
+    result = _app_compose(
+        "ps", "-q", service, capture=True, check=False, announce=False
+    )
+    return result.returncode == 0 and bool(result.stdout.strip())
+
+
+def _app_compose_image_exists(service: str) -> bool:
+    result = _app_compose(
         "images", "-q", service, capture=True, check=False, announce=False
     )
     return result.returncode == 0 and bool(result.stdout.strip())
@@ -689,16 +716,9 @@ def _process_home(name: str) -> tuple[Path, str, int, tuple[str, ...]] | None:
     """Return the working directory, bind address, and command-line marker.
 
     The marker is used to claim the background process.
+    customer / ai / workers 由 Docker 管理，这里只处理 vite preview。
     """
 
-    if name == "customer-service":
-        host = env("CUSTOMER_SERVICE_HOST", "127.0.0.1")
-        port = env_int("CUSTOMER_SERVICE_PORT", 18000)
-        return CUSTOMER_DIR, host, port, ("customer_service.app.app",)
-    if name == "ai-service":
-        host = env("AI_SERVICE_HOST", "127.0.0.1")
-        port = env_int("AI_SERVICE_PORT", 18002)
-        return AI_DIR, host, port, ("ai_service.app.app",)
     for frontend in _FRONTENDS:
         if frontend.name == name:
             host, port = _frontend_host(frontend), _frontend_port(frontend)
@@ -848,170 +868,36 @@ def build_ecommerce_service() -> bool:
     return True
 
 
-def _customer_venv_python() -> Path | None:
-    candidates = (
-        CUSTOMER_DIR / ".venv" / "bin" / "python",
-        CUSTOMER_DIR / ".venv" / "Scripts" / "python.exe",
-    )
-    return next((path for path in candidates if path.exists()), None)
-
-
-def _customer_uvicorn() -> Path | None:
-    candidates = (
-        CUSTOMER_DIR / ".venv" / "bin" / "uvicorn",
-        CUSTOMER_DIR / ".venv" / "Scripts" / "uvicorn.exe",
-    )
-    return next((path for path in candidates if path.exists()), None)
-
-
-def _ensure_customer_build() -> None:
-    if _customer_venv_python() is None or _customer_uvicorn() is None:
-        build_customer_service()
-
-
-def _pypi_index_url() -> str:
-    """Return the PyPI mirror URL used to install Python dependencies.
-
-    Determined only by PIP_MIRROR_HOST (domain) in .env; defaults to the public
-    Aliyun mirror. Tencent Cloud servers can use mirrors.tencentyun.com (internal,
-    4-7 MB/s).
-    """
-
-    return f"https://{env('PIP_MIRROR_HOST', 'mirrors.aliyun.com')}/pypi/simple/"
-
-
 def build_customer_service() -> bool:
-    """Build the customer service."""
+    """Build the customer service image."""
 
     _prepare()
-    _require_command("uv", "请先安装 uv：https://docs.astral.sh/uv/")
+    _require_docker()
     _section("构建 customer-service")
-
-    python = _customer_venv_python()
-    if python is None:
-        _run(["uv", "venv", "--python", "3.12"], cwd=CUSTOMER_DIR)
-        python = _customer_venv_python()
-        if python is None:
-            raise DeployError("customer-service 虚拟环境创建失败，请检查 uv 输出。")
-
-    # uv.lock 里的下载地址是写死的 files.pythonhosted.org，`uv sync --frozen` 不会改走
-    # 镜像源（国内实测约 15 KB/s，会卡死）。这里先导出只含版本与哈希的锁定清单，
-    # 再按镜像地址安装：版本仍然严格锁定，下载走国内源。
-    requirements = TMP_DIR / "customer-service-requirements.txt"
-    requirements.parent.mkdir(parents=True, exist_ok=True)
-    _run(
-        [
-            "uv",
-            "export",
-            "--frozen",
-            "--format",
-            "requirements-txt",
-            "--output-file",
-            str(requirements),
-        ],
-        cwd=CUSTOMER_DIR,
-    )
-    _run(
-        [
-            "uv",
-            "pip",
-            "install",
-            "--python",
-            str(python),
-            "--index-url",
-            _pypi_index_url(),
-            "--requirements",
-            str(requirements),
-        ],
-        cwd=CUSTOMER_DIR,
-    )
-
-    if _customer_venv_python() is None or _customer_uvicorn() is None:
-        raise DeployError("customer-service 虚拟环境创建失败，请检查依赖安装输出。")
-    _ok("customer-service 依赖安装完成")
+    _app_compose("build", "customer-service")
+    _ok("customer-service 镜像构建完成")
     return True
 
 
-def _ai_venv_python() -> Path | None:
-    candidates = (
-        AI_DIR / ".venv" / "bin" / "python",
-        AI_DIR / ".venv" / "Scripts" / "python.exe",
-    )
-    return next((path for path in candidates if path.exists()), None)
-
-
-def _ai_uvicorn() -> Path | None:
-    candidates = (
-        AI_DIR / ".venv" / "bin" / "uvicorn",
-        AI_DIR / ".venv" / "Scripts" / "uvicorn.exe",
-    )
-    return next((path for path in candidates if path.exists()), None)
-
-
-def _ensure_ai_build() -> None:
-    if _ai_venv_python() is None or _ai_uvicorn() is None:
-        build_ai_service()
-
-
-def _ai_service_has_code() -> bool:
-    if not AI_DIR.exists():
-        return False
-    ignored = {".DS_Store", "__pycache__", ".gitkeep"}
-    return any(path.name not in ignored for path in AI_DIR.iterdir())
-
-
 def build_ai_service() -> bool:
-    """Build the AI service."""
+    """Build the AI service image."""
 
     _prepare()
-    if not _ai_service_has_code():
-        _warn("ai-service 目录为空，跳过构建")
-        return False
-
-    _require_command("uv", "请先安装 uv：https://docs.astral.sh/uv/")
+    _require_docker()
     _section("构建 ai-service")
+    _app_compose("build", "ai-service")
+    _ok("ai-service 镜像构建完成")
+    return True
 
-    python = _ai_venv_python()
-    if python is None:
-        _run(["uv", "venv", "--python", "3.12"], cwd=AI_DIR)
-        python = _ai_venv_python()
-        if python is None:
-            raise DeployError("ai-service 虚拟环境创建失败，请检查 uv 输出。")
 
-    # 与 customer-service 相同：uv.lock 里的下载地址写死为 files.pythonhosted.org，
-    # 先导出只含版本与哈希的清单，再按 .env 的镜像地址安装。
-    requirements = TMP_DIR / "ai-service-requirements.txt"
-    requirements.parent.mkdir(parents=True, exist_ok=True)
-    _run(
-        [
-            "uv",
-            "export",
-            "--frozen",
-            "--format",
-            "requirements-txt",
-            "--output-file",
-            str(requirements),
-        ],
-        cwd=AI_DIR,
-    )
-    _run(
-        [
-            "uv",
-            "pip",
-            "install",
-            "--python",
-            str(python),
-            "--index-url",
-            _pypi_index_url(),
-            "--requirements",
-            str(requirements),
-        ],
-        cwd=AI_DIR,
-    )
+def build_workers() -> bool:
+    """Build the worker images."""
 
-    if _ai_venv_python() is None or _ai_uvicorn() is None:
-        raise DeployError("ai-service 虚拟环境创建失败，请检查依赖安装输出。")
-    _ok("ai-service 依赖安装完成")
+    _prepare()
+    _require_docker()
+    _section("构建 workers")
+    _app_compose("build", "turn-worker", "event-worker")
+    _ok("workers 镜像构建完成")
     return True
 
 
@@ -1060,6 +946,7 @@ def build_all_services() -> bool:
     build_ecommerce_service()
     build_customer_service()
     build_ai_service()
+    build_workers()
     build_frontend()
     return True
 
@@ -1083,14 +970,19 @@ def _ensure_database_infra() -> None:
 
 
 def _ensure_customer_schema() -> None:
-    python = _customer_venv_python()
-    if python is None:
-        raise DeployError("customer-service 虚拟环境不存在，请先执行构建。")
     _info("同步 customer-service 数据表结构 ...")
     try:
-        _run(
-            [python, "-c", CREATE_CUSTOMER_TABLES_CODE],
-            cwd=CUSTOMER_DIR,
+        _app_compose(
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "customer-service",
+            "python",
+            "-m",
+            "shopagent.scripts.init_db",
+            "-y",
+            "--create-only",
             capture=True,
             announce=False,
         )
@@ -1139,7 +1031,6 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
 
     _prepare()
     _require_docker()
-    _require_command("uv", "请先安装 uv：https://docs.astral.sh/uv/")
 
     _section("重置全部数据库")
     _warn(
@@ -1151,14 +1042,12 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
         return False
 
     ecommerce_was_running = _compose_service_running("app")
-    customer_was_running = (
-        _tracked_pid("customer-service", "customer_service.app.app") is not None
-    )
-    if customer_was_running:
-        _stop_process("customer-service", "customer_service.app.app")
-    ai_was_running = _tracked_pid("ai-service", "ai_service.app.app") is not None
-    if ai_was_running:
-        _stop_process("ai-service", "ai_service.app.app")
+    app_was_running = {
+        service: _app_compose_service_running(service)
+        for service in ("ai-service", "customer-service", "turn-worker", "event-worker")
+    }
+    # 停止 app 侧全部容器，避免重建数据卷期间持续写库
+    _app_compose("stop", check=False)
 
     _info("删除数据卷并重建基础设施 ...")
     _compose("down", "-v", "--remove-orphans")
@@ -1179,16 +1068,19 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
         "ecommerce_service.reset_data",
     )
 
-    _ensure_customer_build()
+    if not _app_compose_image_exists("customer-service"):
+        build_customer_service()
     _info("重建 customer-service 数据库 ...")
-    _run(
-        [
-            _customer_venv_python(),
-            "-m",
-            "customer_service.scripts.init_db",
-            "-y",
-        ],
-        cwd=CUSTOMER_DIR,
+    _app_compose(
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "customer-service",
+        "python",
+        "-m",
+        "shopagent.scripts.init_db",
+        "-y",
     )
 
     _reset_ai_database()
@@ -1207,12 +1099,15 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     if ecommerce_was_running:
         _info("恢复重置前正在运行的 ecommerce-service ...")
         deploy_ecommerce_service(rebuild=False)
-    if ai_was_running:
+    if app_was_running["ai-service"]:
         _info("恢复重置前正在运行的 ai-service ...")
         deploy_ai_service()
-    if customer_was_running:
+    if app_was_running["customer-service"]:
         _info("恢复重置前正在运行的 customer-service ...")
         deploy_customer_service()
+    if app_was_running["turn-worker"] or app_was_running["event-worker"]:
+        _info("恢复重置前正在运行的 workers ...")
+        deploy_workers()
     return True
 
 
@@ -1265,46 +1160,55 @@ def deploy_ecommerce_service(rebuild: bool = True) -> bool:
     return True
 
 
+def _show_app_compose_logs(service: str, lines: int = 60) -> None:
+    result = _app_compose(
+        "logs",
+        "--tail",
+        str(lines),
+        service,
+        capture=True,
+        check=False,
+        announce=False,
+    )
+    output = "\n".join(part.strip() for part in (result.stdout, result.stderr) if part)
+    if output:
+        _warn(f"{service} 最后 {lines} 行日志：")
+        _emit(output)
+
+
+def _wait_app_container_running(service: str, timeout: float = 60.0) -> None:
+    """Wait for an app-compose container to enter the running state."""
+    _info(f"等待容器 {service} 运行 ...")
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        _check_cancel()
+        if _app_compose_service_running(service):
+            return
+        time.sleep(1.0)
+    _show_app_compose_logs(service)
+    raise DeployError(f"容器 {service} 在 {timeout:.0f} 秒内未进入运行状态。")
+
+
 def deploy_customer_service() -> bool:
-    """Deploy the customer service."""
+    """Deploy the customer service container."""
 
     _prepare()
-    _ensure_customer_build()
     _ensure_database_infra()
     _ensure_customer_schema()
 
     host = env("CUSTOMER_SERVICE_HOST", "127.0.0.1")
     port = env_int("CUSTOMER_SERVICE_PORT", 18000)
-    uvicorn = _customer_uvicorn()
-    if uvicorn is None:
-        raise DeployError("customer-service 虚拟环境中找不到 uvicorn。")
 
     _section("部署 customer-service")
-    _stop_process("customer-service", "customer_service.app.app")
-    _ensure_port_free("customer-service", host, port)
-
-    process, log_path = _start_background(
-        "customer-service",
-        [
-            uvicorn,
-            "customer_service.app.app:app",
-            "--host",
-            host,
-            "--port",
-            str(port),
-        ],
-        CUSTOMER_DIR,
-    )
+    _app_compose("up", "-d", "customer-service")
     try:
         _wait_http(
             "customer-service",
             _http_url(host, port, "/openapi.json"),
             timeout=90.0,
-            process=process,
-            log_path=log_path,
         )
     except DeployError:
-        _stop_process("customer-service", "customer_service.app.app")
+        _show_app_compose_logs("customer-service")
         raise
 
     _ok(f"customer-service：{_display_url(host, port)}")
@@ -1313,50 +1217,35 @@ def deploy_customer_service() -> bool:
 
 
 def deploy_ai_service() -> bool:
-    """Deploy the AI service."""
+    """Deploy the AI service container."""
 
     _prepare()
-    if not _ai_service_has_code():
-        _warn("ai-service 目录为空，跳过部署")
-        return False
-    _ensure_ai_build()
 
     host = env("AI_SERVICE_HOST", "127.0.0.1")
     port = env_int("AI_SERVICE_PORT", 18002)
-    uvicorn = _ai_uvicorn()
-    if uvicorn is None:
-        raise DeployError("ai-service 虚拟环境中找不到 uvicorn。")
 
     _section("部署 ai-service")
-    _stop_process("ai-service", "ai_service.app.app")
-    _ensure_port_free("ai-service", host, port)
-
-    process, log_path = _start_background(
-        "ai-service",
-        [
-            uvicorn,
-            "ai_service.app.app:app",
-            "--host",
-            host,
-            "--port",
-            str(port),
-        ],
-        AI_DIR,
-    )
+    _app_compose("up", "-d", "ai-service")
     try:
-        _wait_http(
-            "ai-service",
-            _http_url(host, port, "/health"),
-            timeout=90.0,
-            process=process,
-            log_path=log_path,
-        )
+        _wait_http("ai-service", _http_url(host, port, "/health"), timeout=90.0)
     except DeployError:
-        _stop_process("ai-service", "ai_service.app.app")
+        _show_app_compose_logs("ai-service")
         raise
 
     _ok(f"ai-service：{_display_url(host, port)}")
     _ok(f"接口文档：{_display_url(host, port, '/docs')}")
+    return True
+
+
+def deploy_workers() -> bool:
+    """Deploy the worker containers."""
+
+    _prepare()
+    _section("部署 workers")
+    _app_compose("up", "-d", "turn-worker", "event-worker")
+    for service in ("turn-worker", "event-worker"):
+        _wait_app_container_running(service, timeout=60.0)
+        _ok(f"{service} 已运行")
     return True
 
 
@@ -1431,9 +1320,10 @@ def deploy_all_services(rebuild: bool = True) -> bool:
     ensure_environment()
     _section("开始部署全部服务")
     deploy_ecommerce_service(rebuild=rebuild)
-    # customer-service 的 TurnWorker 依赖 ai-service，先部署 ai-service
+    # turn-worker 依赖 ai-service，先部署 ai-service
     deploy_ai_service()
     deploy_customer_service()
+    deploy_workers()
     deploy_frontend()
     check_status()
     return True
@@ -1445,12 +1335,16 @@ def undeploy_all_services(remove_volumes: bool = False) -> bool:
     _prepare()
     _section("停止并卸载全部服务")
 
-    _stop_process("customer-service", "customer_service.app.app")
-    _stop_process("ai-service", "ai_service.app.app")
     for frontend in _FRONTENDS:
         _stop_process(frontend.name, "vite")
 
     if shutil.which("docker") is not None:
+        app_result = _app_compose("down", "--remove-orphans", check=False)
+        if app_result.returncode == 0:
+            _ok("customer / ai / workers 容器已停止")
+        else:
+            _warn("compose.app.yml down 执行失败，请检查 Docker 状态。")
+
         down_args = ["down", "--remove-orphans"]
         if remove_volumes:
             down_args.append("-v")
@@ -1495,13 +1389,12 @@ def ensure_environment() -> bool:
     _section("检查部署环境")
     _prepare()
     _require_docker()
-    _require_command("uv", "请先安装 uv：https://docs.astral.sh/uv/")
     _require_command("node", "请安装 Node.js 18 或更高版本。")
     _require_command("npm", "请安装 npm。")
     _check_node_version()
 
     _ok(f"配置文件：{_rel(ENV_FILE)}")
-    _ok("Docker、uv、Node.js、npm 均可用")
+    _ok("Docker、Node.js、npm 均可用")
     _info("前端访问地址：")
     for frontend in _FRONTENDS:
         _emit(
@@ -1526,6 +1419,7 @@ def check_status() -> bool:
 
     _section("服务状态")
     _prepare()
+    docker = _docker_info()
 
     ecommerce_host = env("ECOMMERCE_SERVICE_HOST", "127.0.0.1")
     ecommerce_port = env_int("ECOMMERCE_SERVICE_PORT", 18001)
@@ -1546,12 +1440,12 @@ def check_status() -> bool:
     customer_host = env("CUSTOMER_SERVICE_HOST", "127.0.0.1")
     customer_port = env_int("CUSTOMER_SERVICE_PORT", 18000)
     customer_url = _display_url(customer_host, customer_port)
-    customer_pid = _tracked_pid("customer-service", "customer_service.app.app")
     customer_up = _http_ok(_http_url(customer_host, customer_port, "/openapi.json"))
+    customer_container = docker.containers.get("shopagent-customer-service")
     if customer_up:
         customer_detail = customer_url
-    elif customer_pid is not None:
-        customer_detail = f"{customer_url}（进程运行中，接口未就绪）"
+    elif customer_container == "running":
+        customer_detail = f"{customer_url}（容器运行中，接口未就绪）"
     else:
         customer_detail = f"{customer_url}（未运行）"
     _status_line("customer-service", customer_up, customer_detail)
@@ -1559,15 +1453,27 @@ def check_status() -> bool:
     ai_host = env("AI_SERVICE_HOST", "127.0.0.1")
     ai_port = env_int("AI_SERVICE_PORT", 18002)
     ai_url = _display_url(ai_host, ai_port)
-    ai_pid = _tracked_pid("ai-service", "ai_service.app.app")
     ai_up = _http_ok(_http_url(ai_host, ai_port, "/health"))
+    ai_container = docker.containers.get("shopagent-ai-service")
     if ai_up:
         ai_detail = ai_url
-    elif ai_pid is not None:
-        ai_detail = f"{ai_url}（进程运行中，接口未就绪）"
+    elif ai_container == "running":
+        ai_detail = f"{ai_url}（容器运行中，接口未就绪）"
     else:
         ai_detail = f"{ai_url}（未运行）"
     _status_line("ai-service", ai_up, ai_detail)
+
+    worker_status: list[bool] = []
+    for name in ("shopagent-turn-worker", "shopagent-event-worker"):
+        state = docker.containers.get(name)
+        worker_status.append(state == "running")
+        if state == "running":
+            detail = "容器运行中"
+        elif state is not None:
+            detail = f"容器已停止（{state}）"
+        else:
+            detail = "未部署"
+        _status_line(name.removeprefix("shopagent-"), state == "running", detail)
 
     frontend_status: list[bool] = []
     for frontend in _FRONTENDS:
@@ -1587,7 +1493,7 @@ def check_status() -> bool:
 
     print()
     print(f"  日志目录：{_rel(DEPLOY_LOG_DIR)}")
-    return all([ecommerce_up, customer_up, ai_up, *frontend_status])
+    return all([ecommerce_up, customer_up, ai_up, *worker_status, *frontend_status])
 
 
 # ---------------------------------------------------------------------------
@@ -1638,6 +1544,8 @@ def _build_selected(values: Sequence[str]) -> bool:
             build_customer_service()
         elif component == "ai":
             build_ai_service()
+        elif component == "workers":
+            build_workers()
         elif component == "frontend":
             build_frontend()
     return True
@@ -1656,6 +1564,8 @@ def _deploy_selected(values: Sequence[str], rebuild: bool = True) -> bool:
             deploy_customer_service()
         elif component == "ai":
             deploy_ai_service()
+        elif component == "workers":
+            deploy_workers()
         elif component == "frontend":
             deploy_frontend()
     check_status()
@@ -1687,6 +1597,8 @@ _SPECS = (
     _Spec("ecommerce", "ecommerce-service", "ecommerce-service", "ecommerce", "app"),
     _Spec("customer", "customer-service", "customer-service", "customer"),
     _Spec("ai", "ai-service", "ai-service", "ai"),
+    _Spec("turn-worker", "turn-worker", "turn-worker", "worker", "turn-worker"),
+    _Spec("event-worker", "event-worker", "event-worker", "worker", "event-worker"),
     _Spec(
         "user-frontend",
         "frontend-user",
@@ -1711,10 +1623,14 @@ _DEPLOY_ORDER = (
     "ecommerce",
     "ai",
     "customer",
+    "turn-worker",
+    "event-worker",
     "user-frontend",
     "admin-frontend",
 )
 _UNINSTALL_ORDER = tuple(reversed(_DEPLOY_ORDER))
+# app 侧（compose.app.yml）在卸载顺序中最后出现的一行，负责触发 app compose down
+_APP_UNINSTALL_BOUNDARY = "ai"
 
 # Row -> (host env var, port env var, default port)
 _ENDPOINT_ENV = {
@@ -1739,6 +1655,13 @@ _COMPOSE_DEFAULTS = {
     "app": ("ecommerce-customer-service-app:latest", "ecommerce-app"),
     "postgres": ("pgvector/pgvector:pg16", "ecommerce-postgres"),
     "redis": ("redis:7.4-alpine", "ecommerce-redis"),
+    "customer-service": (
+        "shopagent/customer-service:latest",
+        "shopagent-customer-service",
+    ),
+    "ai-service": ("shopagent/ai-service:latest", "shopagent-ai-service"),
+    "turn-worker": ("shopagent/turn-worker:latest", "shopagent-turn-worker"),
+    "event-worker": ("shopagent/event-worker:latest", "shopagent-event-worker"),
 }
 _COMPOSE_META: dict[str, tuple[str, str]] | None = None
 
@@ -1763,7 +1686,7 @@ def _image_ref(image: str) -> str:
 
 
 def _compose_meta(refresh: bool = False) -> dict[str, tuple[str, str]]:
-    """Read image and container names for each service from docker compose config."""
+    """Read image and container names for each service from both compose files."""
 
     global _COMPOSE_META
     if _COMPOSE_META is not None and not refresh:
@@ -1771,40 +1694,44 @@ def _compose_meta(refresh: bool = False) -> dict[str, tuple[str, str]]:
 
     meta = dict(_COMPOSE_DEFAULTS)
     env_file = ENV_FILE if ENV_FILE.exists() else ENV_EXAMPLE
-    try:
-        result = _run(
-            [
-                "docker",
-                "compose",
-                "--env-file",
-                env_file,
-                "-f",
-                COMPOSE_FILE,
-                "config",
-                "--format",
-                "json",
-            ],
-            cwd=ECOMMERCE_DIR,
-            capture=True,
-            check=False,
-            announce=False,
-            timeout=20,
-        )
-        data = json.loads(result.stdout) if result.returncode == 0 else {}
-    except (DeployError, ValueError):
-        data = {}
+    for compose_file, cwd in ((COMPOSE_FILE, ECOMMERCE_DIR), (APP_COMPOSE_FILE, ROOT)):
+        try:
+            result = _run(
+                [
+                    "docker",
+                    "compose",
+                    "--env-file",
+                    env_file,
+                    "-f",
+                    compose_file,
+                    "config",
+                    "--format",
+                    "json",
+                ],
+                cwd=cwd,
+                capture=True,
+                check=False,
+                announce=False,
+                timeout=20,
+            )
+            data = json.loads(result.stdout) if result.returncode == 0 else {}
+        except (DeployError, ValueError):
+            data = {}
 
-    project = data.get("name") or "ecommerce-customer-service"
-    for service, conf in (data.get("services") or {}).items():
-        image = conf.get("image") or f"{project}-{service}"
-        container = conf.get("container_name") or f"{project}-{service}-1"
-        meta[service] = (_image_ref(image), container)
+        project = data.get("name") or "shopagent"
+        for service, conf in (data.get("services") or {}).items():
+            image = conf.get("image") or f"{project}-{service}"
+            container = conf.get("container_name") or f"{project}-{service}-1"
+            meta[service] = (_image_ref(image), container)
     _COMPOSE_META = meta
     return meta
 
 
 def _endpoint(spec: _Spec) -> tuple[str, int]:
-    host_key, port_key, default = _ENDPOINT_ENV[spec.key]
+    entry = _ENDPOINT_ENV.get(spec.key)
+    if entry is None:
+        return "", 0
+    host_key, port_key, default = entry
     host = env(host_key, "127.0.0.1") if host_key else "127.0.0.1"
     return host, env_int(port_key, default)
 
@@ -1820,8 +1747,8 @@ def _row_url(spec: _Spec, host: str, port: int) -> str:
 def _docker_text(spec: _Spec, meta: dict[str, tuple[str, str]]) -> str:
     if spec.kind == "ecommerce":
         return ", ".join(meta[service][0] for service in ("app", "postgres", "redis"))
-    if spec.kind == "customer":
-        return meta["postgres"][0]
+    if spec.kind in {"customer", "ai", "worker"}:
+        return meta[spec.service][0]
     if spec.kind == "infra":
         return meta[spec.service][0]
     return ""
@@ -1839,10 +1766,7 @@ def _image_exists(image: str) -> bool:
 
 
 def _built_locally(spec: _Spec) -> bool:
-    if spec.kind == "customer":
-        return _customer_venv_python() is not None and _customer_uvicorn() is not None
-    if spec.kind == "ai":
-        return _ai_venv_python() is not None and _ai_uvicorn() is not None
+    """Whether a locally built artifact exists（目前仅 frontend 走本地产物）。"""
     if spec.frontend is not None:
         return (
             spec.frontend.directory / "dist" / "index.html"
@@ -1851,7 +1775,7 @@ def _built_locally(spec: _Spec) -> bool:
 
 
 def _row_built(spec: _Spec) -> bool:
-    if spec.kind in {"ecommerce", "infra"}:
+    if spec.kind in {"ecommerce", "infra", "customer", "ai", "worker"}:
         _require_docker()
         return _image_exists(_compose_meta()[spec.service][0])
     return _built_locally(spec)
@@ -1913,6 +1837,8 @@ def _build_row(spec: _Spec) -> None:
         build_customer_service()
     elif spec.kind == "ai":
         build_ai_service()
+    elif spec.kind == "worker":
+        build_workers()
     elif spec.frontend is not None:
         _prepare()
         _require_command("node", "请安装 Node.js 18 或更高版本。")
@@ -1937,20 +1863,21 @@ def _deploy_row(spec: _Spec, force_build: bool) -> None:
             build_ecommerce_service()
             _set_phase("Deploying")
         deploy_ecommerce_service(rebuild=False)
-    elif spec.kind == "customer":
+    elif spec.kind in {"customer", "ai", "worker"}:
         _prepare()
         if force_build or not _row_built(spec):
             _set_phase("Building")
-            build_customer_service()
+            _build_row(spec)
             _set_phase("Deploying")
-        deploy_customer_service()
-    elif spec.kind == "ai":
-        _prepare()
-        if force_build or not _row_built(spec):
-            _set_phase("Building")
-            build_ai_service()
-            _set_phase("Deploying")
-        deploy_ai_service()
+        if spec.kind == "customer":
+            deploy_customer_service()
+        elif spec.kind == "ai":
+            deploy_ai_service()
+        else:
+            _section(f"部署 {spec.name}")
+            _app_compose("up", "-d", spec.service)
+            _wait_app_container_running(spec.service)
+            _ok(f"{spec.name} 已运行")
     elif spec.frontend is not None:
         _prepare()
         if force_build or not _row_built(spec):
@@ -1976,10 +1903,6 @@ def _row_process(spec: _Spec) -> tuple[str, str] | None:
     The row must have been started from this checkout.
     """
 
-    if spec.kind == "customer":
-        return "customer-service", "customer_service.app.app"
-    if spec.kind == "ai":
-        return "ai-service", "ai_service.app.app"
     if spec.frontend is not None:
         return spec.frontend.name, "vite"
     return None
@@ -1999,6 +1922,14 @@ def _uninstall_row(spec: _Spec, final: bool = False, volumes: bool = False) -> N
         _ensure_port_free(spec.name, *_endpoint(spec))
         if not stopped:
             _info(f"{process[0]} 未在运行")
+    elif spec.kind in {"customer", "ai", "worker"}:
+        _prepare()
+        _require_docker()
+        if final:
+            # app 侧最后一行：统一停掉 compose.app.yml 的全部容器
+            _app_compose("down", "--remove-orphans")
+        else:
+            _app_compose("rm", "-sf", spec.service)
     elif spec.kind in {"ecommerce", "infra"}:
         _prepare()
         _require_docker()
@@ -2088,6 +2019,20 @@ def _docker_info() -> _DockerInfo:
 def _probe_row(
     spec: _Spec, docker: _DockerInfo, meta: dict[str, tuple[str, str]]
 ) -> _RowInfo:
+    if spec.kind == "worker":
+        image, container = meta[spec.service]
+        info = _RowInfo(url=container)
+        state = docker.containers.get(container)
+        if state == "running":
+            info.state = "online"
+        elif state is not None:
+            info.state = "failed"
+        elif image in docker.images:
+            info.state = "ready"
+        else:
+            info.state = "missing"
+        return info
+
     host, port = _endpoint(spec)
     info = _RowInfo(url=_row_url(spec, host, port), port=port)
     info.listening = _tcp_ok(host, port)
@@ -2103,6 +2048,21 @@ def _probe_row(
             info.state = "missing"
         return info
 
+    if spec.kind in {"customer", "ai"}:
+        image, container = meta[spec.service]
+        if info.listening:
+            url = _http_url(host, port, _HEALTH_PATH[spec.key])
+            running = docker.containers.get(container) == "running"
+            info.state = (
+                "online" if running and _http_ok(url, timeout=1.5) else "failed"
+            )
+            return info
+        built = image in docker.images
+        busy = docker.containers.get(container) == "running"
+        info.state = "failed" if busy else ("ready" if built else "missing")
+        return info
+
+    # ecommerce / frontend
     process = _row_process(spec)
     if info.listening:
         if process is not None and _tracked_pid(*process) is None:
@@ -2118,10 +2078,7 @@ def _probe_row(
     else:
         built = _built_locally(spec)
     busy = process is not None and _tracked_pid(*process) is not None
-    if busy:
-        info.state = "failed"
-    else:
-        info.state = "ready" if built else "missing"
+    info.state = "failed" if busy else ("ready" if built else "missing")
     return info
 
 
@@ -3797,7 +3754,7 @@ class _Tui:
                     "uninstall",
                     _SPEC_BY_KEY[key],
                     group=group,
-                    final=key == _UNINSTALL_ORDER[-1],
+                    final=key == _UNINSTALL_ORDER[-1] or key == _APP_UNINSTALL_BOUNDARY,
                     volumes=volumes,
                 )
                 for key in _UNINSTALL_ORDER
@@ -3972,7 +3929,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="ShopAgent 一键式部署脚本",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "服务名称：ecommerce、customer、ai、frontend、all\n"
+            "服务名称：ecommerce、customer、ai、workers、frontend、all\n"
             "不带参数运行进入 TUI 交互界面。"
         ),
     )

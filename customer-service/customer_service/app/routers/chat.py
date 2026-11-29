@@ -3,8 +3,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends
 
 from customer_service.app.dependencies import ChatServiceDep
-from customer_service.infra.auth import CurrentUser, require_roles
-from customer_service.schemas.api import ChatMessageRequest
+from shopagent.infra.auth import CurrentUser, require_roles
+from shopagent.schemas.api import ChatMessageRequest
 
 router = APIRouter(
     prefix="/api/v1/chat",

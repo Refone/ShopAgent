@@ -1,0 +1,19 @@
+[project]
+name = "shopagent"
+version = "0.1.0"
+description = "ShopAgent 共享库：common / schemas / infra / scripts"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.116.0",
+    "httpx>=0.28.1",
+    "psycopg[binary]>=3.2.9",
+    "pydantic>=2.10",
+    "pydantic-settings>=2.10.1",
+    "pyjwt>=2.10.1",
+    "redis>=6.2.0",
+    "sqlalchemy[asyncio]>=2.1.9",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

@@ -5,9 +5,9 @@ from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String,
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from customer_service.common.settings import get_settings
-from customer_service.common.utils import UUIDPrefix, get_uid, get_utcnow
-from customer_service.schemas.enums import (
+from shopagent.common.settings import get_settings
+from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
+from shopagent.schemas.enums import (
     ConversationMode,
     EventType,
     MessageType,
@@ -227,6 +227,6 @@ class RealtimeEvent(Base):
 if __name__ == "__main__":
     from asyncio import run
 
-    from customer_service.scripts.init_db import reset_database
+    from shopagent.scripts.init_db import reset_database
 
     run(reset_database())

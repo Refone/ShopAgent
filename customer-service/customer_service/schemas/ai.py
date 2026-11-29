@@ -1,1 +1,0 @@
-../../../ai-service/ai_service/schemas/api.py

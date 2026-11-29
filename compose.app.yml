@@ -1,0 +1,157 @@
+# ShopAgent app 侧服务（customer-service / ai-service / workers）
+#
+# PostgreSQL / Redis 复用 ecommerce-service/compose.yml 的容器，通过 external
+# 网络连接；因此需要先启动 ecommerce 项目的 infra（deploy.py 会自动处理）。
+# 环境变量统一来自仓库顶层 .env，启动时显式指定：
+# docker compose --env-file ../.env up -d --build
+name: shopagent-app
+
+services:
+  customer-service:
+    build:
+      context: .
+      dockerfile: docker/shopagent.Dockerfile
+      args:
+        MEMBER: customer-service
+        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
+    image: shopagent/customer-service:latest
+    container_name: shopagent-customer-service
+    restart: unless-stopped
+    command:
+      [
+        "uvicorn",
+        "customer_service.app.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+      ]
+    ports:
+      - "${CUSTOMER_SERVICE_PORT:-18000}:8000"
+    environment:
+      APP_NAME: customer-service
+      POSTGRES_HOST: ecommerce-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
+      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      JWT_SECRET: ${JWT_SECRET:-ecommerce-secret}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      REDIS_HOST: ecommerce-redis
+      REDIS_PORT: "6379"
+      # customer-service 通过容器网络调用 ai-service
+      AI_SERVICE_HOST: ai-service
+      AI_SERVICE_PORT: "8002"
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      USER_FRONTEND_HOST: ${USER_FRONTEND_HOST:-127.0.0.1}
+      USER_FRONTEND_PORT: ${USER_FRONTEND_PORT:-18100}
+      ADMIN_FRONTEND_HOST: ${ADMIN_FRONTEND_HOST:-127.0.0.1}
+      ADMIN_FRONTEND_PORT: ${ADMIN_FRONTEND_PORT:-18101}
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  ai-service:
+    build:
+      context: .
+      dockerfile: docker/shopagent.Dockerfile
+      args:
+        MEMBER: ai-service
+        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
+    image: shopagent/ai-service:latest
+    container_name: shopagent-ai-service
+    restart: unless-stopped
+    command:
+      [
+        "uvicorn",
+        "ai_service.app.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8002",
+      ]
+    ports:
+      - "${AI_SERVICE_PORT:-18002}:8002"
+    environment:
+      APP_NAME: ai-service
+      POSTGRES_HOST: ecommerce-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
+      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      REDIS_HOST: ecommerce-redis
+      REDIS_PORT: "6379"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  turn-worker:
+    build:
+      context: .
+      dockerfile: docker/shopagent.Dockerfile
+      args:
+        MEMBER: workers
+        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
+    image: shopagent/turn-worker:latest
+    container_name: shopagent-turn-worker
+    restart: unless-stopped
+    command: ["python", "-m", "workers.turn_worker"]
+    environment:
+      APP_NAME: turn-worker
+      POSTGRES_HOST: ecommerce-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
+      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      JWT_SECRET: ${JWT_SECRET:-ecommerce-secret}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      REDIS_HOST: ecommerce-redis
+      REDIS_PORT: "6379"
+      AI_SERVICE_HOST: ai-service
+      AI_SERVICE_PORT: "8002"
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      TURN_WORKER_PULL_INTERVAL_MS: ${TURN_WORKER_PULL_INTERVAL_MS:-2000}
+
+  event-worker:
+    build:
+      context: .
+      dockerfile: docker/shopagent.Dockerfile
+      args:
+        MEMBER: workers
+        PIP_MIRROR_HOST: ${PIP_MIRROR_HOST:-mirrors.aliyun.com}
+    image: shopagent/event-worker:latest
+    container_name: shopagent-event-worker
+    restart: unless-stopped
+    command: ["python", "-m", "workers.event_worker"]
+    environment:
+      APP_NAME: event-worker
+      POSTGRES_HOST: ecommerce-postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
+      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      REDIS_HOST: ecommerce-redis
+      REDIS_PORT: "6379"
+
+networks:
+  default:
+    external: true
+    name: ecommerce-customer-service_default

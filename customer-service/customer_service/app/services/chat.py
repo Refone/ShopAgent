@@ -4,11 +4,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from customer_service.app.services.realtime import RealtimeService
-from customer_service.common.settings import get_settings
-from customer_service.infra.logger import LOG
-from customer_service.schemas.api import ChatMessageRequest
-from customer_service.schemas.entities import Conversation, ConversationTurn, Message
-from customer_service.schemas.enums import ConversationMode, MessageRole, TurnStatus
+from shopagent.common.settings import get_settings
+from shopagent.infra.logger import LOG
+from shopagent.schemas.api import ChatMessageRequest
+from shopagent.schemas.entities import Conversation, ConversationTurn, Message
+from shopagent.schemas.enums import ConversationMode, MessageRole, TurnStatus
 
 
 class ChatService:

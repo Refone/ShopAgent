@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from customer_service.app.services.chat import ChatService
 from customer_service.app.services.realtime import RealtimeService
-from customer_service.infra.pgsql import get_db_session
+from shopagent.infra.pgsql import get_db_session
 
 DBSessionDep = Annotated[AsyncSession, Depends(get_db_session)]
 
