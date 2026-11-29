@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   test:
-    name: customer-service
+    name: customer-service-e2e
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -39,6 +39,16 @@ jobs:
           --health-timeout 5s
           --health-retries 10
 
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       APP_NAME: customer-service
       JWT_SECRET: ecommerce-secret
@@ -50,6 +60,11 @@ jobs:
       CUSTOMER_SERVICE_DB: customer_service
       CUSTOMER_SERVICE_HOST: 127.0.0.1
       CUSTOMER_SERVICE_PORT: "18000"
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
+      AI_SERVICE_HOST: 127.0.0.1
+      AI_SERVICE_PORT: "18002"
+      TURN_WORKER_PULL_INTERVAL_MS: "500"
 
     steps:
       - name: Checkout
@@ -69,19 +84,39 @@ jobs:
       - name: Create database tables
         run: .venv/bin/python -m shopagent.scripts.init_db -y
 
-      - name: Run tests
+      - name: Run e2e tests
         run: |
           set -euo pipefail
+          pids=""
+          cleanup() {
+            for pid in $pids; do
+              kill "$pid" 2>/dev/null || true
+            done
+          }
+          trap cleanup EXIT
 
+          # 实时链路所需的全部进程：customer-service / ai-service / turn-worker / event-worker
           .venv/bin/uvicorn customer_service.app.app:app \
             --host "$CUSTOMER_SERVICE_HOST" --port "$CUSTOMER_SERVICE_PORT" \
             > /tmp/customer-service.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          pids="$pids $!"
+          .venv/bin/uvicorn ai_service.app.app:app \
+            --host "$AI_SERVICE_HOST" --port "$AI_SERVICE_PORT" \
+            > /tmp/ai-service.log 2>&1 &
+          pids="$pids $!"
+          APP_NAME=turn-worker .venv/bin/python -m customer_service.workers.turn_worker \
+            > /tmp/turn-worker.log 2>&1 &
+          pids="$pids $!"
+          APP_NAME=event-worker .venv/bin/python -m customer_service.workers.event_worker \
+            > /tmp/event-worker.log 2>&1 &
+          pids="$pids $!"
 
           ready=0
           for _ in $(seq 1 30); do
-            if curl --noproxy '*' -fsS "http://$CUSTOMER_SERVICE_HOST:$CUSTOMER_SERVICE_PORT/openapi.json" > /dev/null 2>&1; then
+            if curl --noproxy '*' -fsS "http://$CUSTOMER_SERVICE_HOST:$CUSTOMER_SERVICE_PORT/openapi.json" \
+              > /dev/null 2>&1 \
+              && curl --noproxy '*' -fsS "http://$AI_SERVICE_HOST:$AI_SERVICE_PORT/health" \
+              > /dev/null 2>&1; then
               ready=1
               break
             fi
@@ -89,13 +124,18 @@ jobs:
           done
 
           if [ "$ready" -ne 1 ]; then
-            echo "customer-service failed to start"
+            echo "services failed to start"
             cat /tmp/customer-service.log
+            cat /tmp/ai-service.log
             exit 1
           fi
 
-          .venv/bin/pytest customer-service/tests -v
+          .venv/bin/pytest ../test/e2e -v
 
-      - name: Show customer-service log
+      - name: Show service logs
         if: failure()
-        run: cat /tmp/customer-service.log || true
+        run: |
+          for log in /tmp/customer-service.log /tmp/ai-service.log /tmp/turn-worker.log /tmp/event-worker.log; do
+            echo "===== $log ====="
+            tail -n 100 "$log" || true
+          done

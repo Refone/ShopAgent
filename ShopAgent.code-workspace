@@ -3,9 +3,6 @@
     {
       "path": ".",
     },
-    {
-      "path": "backend",
-    },
   ],
   "settings": {
     "files.eol": "\n",
