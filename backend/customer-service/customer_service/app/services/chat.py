@@ -3,21 +3,71 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from customer_service.app.services.realtime import RealtimeService
+from customer_service.app.services.handoff import HandoffService
 from shopagent.common.settings import get_settings
+from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
 from shopagent.schemas.api import ChatMessageRequest
-from shopagent.schemas.entities import Conversation, ConversationTurn, Message
-from shopagent.schemas.enums import ConversationMode, MessageRole, TurnStatus
+from shopagent.schemas.entities import (
+    Conversation,
+    ConversationTurn,
+    Message,
+    RealtimeEvent,
+)
+from shopagent.schemas.enums import (
+    ConversationMode,
+    MessageRole,
+    MessageType,
+    RealtimeEventType,
+    TurnStatus,
+)
+from shopagent.schemas.message_content import TextContent
+from shopagent.template.chat_template import TEMPLATE_HUMAN_HANDOFF_REQUESTED
 
 
 class ChatService:
-    def __init__(self, db_session: AsyncSession, realtime_service: RealtimeService):
+    def __init__(self, db_session: AsyncSession):
         self._settings = get_settings()
         self._db = db_session
-        self._realtime_service = realtime_service
+        self._handoff_service = HandoffService(db_session)
 
-    async def accept_message(
+    async def insert_system_message(
+        self,
+        conversation: Conversation,
+        message: str,
+    ) -> None:
+        now = get_utcnow()
+
+        system_message = Message(
+            uuid=get_uid(UUIDPrefix.MESSAGE),
+            conversation_id=conversation.id,
+            role=MessageRole.SYSTEM,
+            message_type=MessageType.TEXT,
+            content=TextContent(text=message).model_dump(),
+            created_at=now,
+        )
+
+        self._db.add(system_message)
+        await self._db.flush()
+
+        new_msg_event = RealtimeEvent(
+            target=conversation.user_id,
+            event_type=RealtimeEventType.NEW_MESSAGE,
+            created_at=now,
+            published_at=None,
+            data={
+                "conversation_mode": conversation.mode,
+                "uuid": system_message.uuid,
+                "conversation_uuid": conversation.uuid,
+                "role": system_message.role,
+                "message_type": system_message.message_type,
+                "content": system_message.content,
+                "created_at": system_message.created_at.isoformat(),
+            },
+        )
+        self._db.add(new_msg_event)
+
+    async def accept_user_message(
         self,
         user_id: str,
         payload: ChatMessageRequest,
@@ -64,6 +114,18 @@ class ChatService:
         match conversation.mode:
             case ConversationMode.AI:
                 # AI mode.
+                # 如果捕获【人工服务】关键词，触发人工服务请求。
+                if (
+                    payload.type == MessageType.TEXT
+                    and "人工服务" in payload.content.get("text")
+                ):
+                    await self._handoff_service.request_handoff(conversation)
+                    await self.insert_system_message(
+                        conversation,
+                        TEMPLATE_HUMAN_HANDOFF_REQUESTED,
+                    )
+                    await self._db.commit()
+                    return payload
 
                 # Get a conversation turn:
                 #   1. no active turn -> create a new turn
@@ -203,7 +265,7 @@ class ChatService:
         db_result = await self._db.execute(
             select(
                 Message.uuid,
-                Conversation.uuid.label("conversation_id"),  # Public UUID.
+                Conversation.uuid.label("conversation_uuid"),  # Public UUID.
                 Message.role,
                 Message.content,
                 Message.created_at,
@@ -223,7 +285,7 @@ class ChatService:
         )
 
         return {
-            "conversation_id": conversation.uuid,  # Current conversation ID.
+            "conversation_uuid": conversation.uuid,  # Current conversation ID.
             "conversation_mode": conversation.mode,  # Mode label shown in the frontend.
             "messages": all_messages,
         }

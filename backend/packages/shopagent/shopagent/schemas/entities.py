@@ -1,7 +1,15 @@
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, String, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -9,6 +17,7 @@ from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.schemas.enums import (
     ConversationMode,
+    HandoffStatus,
     MessageType,
     RealtimeEventType,
     TurnStatus,
@@ -204,7 +213,7 @@ class RealtimeEvent(Base):
     Attributes:
         id: 64-bit auto-increment event primary key.
         target: Target channel; currently a user ID or the staff public channel.
-        data: JSONB event payload to publish.
+        data: JSONB event payload to publish, None stand for a simple signal event.
         created_at: Event creation time in UTC with timezone.
         published_at: Publish time; null means not yet marked as published.
     """
@@ -214,10 +223,52 @@ class RealtimeEvent(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     target: Mapped[str] = mapped_column(String(80), index=True)
     event_type: Mapped[RealtimeEventType] = mapped_column(String(50), index=True)
-    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )
     published_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), index=True
+    )
+
+
+class Handoff(Base):
+    """
+    Persisted handoff record for human staff handling a conversation.
+
+    Attributes:
+        id: Handoff primary key.
+        conversation_id: Associated conversation ID.
+        user_id: User ID who initiated the handoff.
+        summary: Summary of the handoff, written for human staff.
+        status: Current status of the handoff.
+        staff_id: Human staff ID handling the handoff, None if not yet assigned.
+        created_at: Handoff creation time in UTC with timezone.
+    """
+
+    __tablename__ = "handoffs"
+    __table_args__ = (
+        Index(
+            "uq_open_handoff_per_conversation",
+            "conversation_id",
+            unique=True,
+            postgresql_where=text("status IN ('WAITING', 'ACTIVE')"),
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(80), primary_key=True, default=lambda: get_uid("handoff")
+    )
+    conversation_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("conversations.id"),
+        index=True,
+    )
+    user_id: Mapped[str] = mapped_column(String(40), index=True)
+    status: Mapped[HandoffStatus] = mapped_column(
+        String(20), default=HandoffStatus.WAITING, index=True
+    )
+    staff_id: Mapped[str | None] = mapped_column(String(40), index=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=get_utcnow
     )

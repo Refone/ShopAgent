@@ -22,7 +22,7 @@ async def post_messages(
     user: Annotated[CurrentUser, Depends(require_roles("user"))],
 ):
 
-    result = await chat_service.accept_message(user.user_id, payload)
+    result = await chat_service.accept_user_message(user.user_id, payload)
 
     return result
 

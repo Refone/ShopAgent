@@ -4,7 +4,7 @@ from pydantic import BaseModel
 
 
 class NewMessageEventContent(BaseModel):
-    conversation_id: str
+    conversation_uuid: str
     message_id: str
     sender_id: str
     content: str

@@ -22,12 +22,19 @@ async def realtime_connection(ws: WebSocket):
     await ws.send_json({"event_type": "connected"})
 
     if current_user.role == UserRole.USER:
-        redis_channels = f"{RealtimeEventType.NEW_MESSAGE}:{current_user.user_id}"
+        redis_channels = [f"{RealtimeEventType.NEW_MESSAGE}:{current_user.user_id}"]
     elif current_user.role == UserRole.STAFF:
-        redis_channels = f"{RealtimeEventType.NEW_MESSAGE}:staff"
+        # 客服端同时订阅新消息与转人工请求两个频道。
+        redis_channels = [
+            f"{RealtimeEventType.NEW_MESSAGE}:staff",
+            f"{RealtimeEventType.HANDOFF_REQUEST}:staff",
+        ]
+    else:
+        redis_channels = []
 
     r = REDIS_CLIENT.pubsub()
-    await r.subscribe(redis_channels)
+    if redis_channels:
+        await r.subscribe(*redis_channels)
 
     try:
         async for message in r.listen():
@@ -35,4 +42,4 @@ async def realtime_connection(ws: WebSocket):
                 message_data = message["data"]
                 await ws.send_text(message_data)
     except WebSocketDisconnect:
-        await r.unsubscribe(redis_channels)
+        await r.unsubscribe(*redis_channels)

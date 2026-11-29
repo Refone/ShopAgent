@@ -10,7 +10,7 @@ from shopagent.schemas.enums import RealtimeEventType
 
 class RealtimeService:
     def __init__(self, db_session: AsyncSession):
-        self.db_session = db_session
+        self._db = db_session
 
     async def _add_event(
         self,
@@ -37,7 +37,7 @@ class RealtimeService:
                 target="staff",
                 data=data,
             )
-            self.db_session.add(event)
+            self._db.add(event)
 
         if notify_user:
             event = RealtimeEvent(
@@ -45,7 +45,7 @@ class RealtimeService:
                 target=f"{notify_user}",
                 data=data,
             )
-            self.db_session.add(event)
+            self._db.add(event)
 
     async def notify_save_ai_reply(
         self,
@@ -65,7 +65,7 @@ class RealtimeService:
             event_type=RealtimeEventType.NEW_MESSAGE,
             data={
                 "uuid": message.uuid,
-                "conversation_id": conversation.uuid,
+                "conversation_uuid": conversation.uuid,
                 "role": message.role,
                 "message_type": message.message_type,
                 "content": message.content,

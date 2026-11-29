@@ -48,7 +48,7 @@ class EventWorker(BaseWorker):
         self._interval_ms = self._settings.turn_worker_pull_interval_ms
 
     async def tick(self) -> bool:
-        # 尚无事件处理逻辑：空转一个轮询周期
+        # 每次处理一条未发布事件并推送到 Redis。
         async with self._session_factory() as session:
             event: RealtimeEvent | None = await _fetch_unpublish_event(session)
 
@@ -63,9 +63,18 @@ class EventWorker(BaseWorker):
                         redis_channel = (
                             f"{RealtimeEventType.NEW_MESSAGE}:{event.target}"
                         )
+                    case RealtimeEventType.HANDOFF_REQUEST:
+                        redis_channel = (
+                            f"{RealtimeEventType.HANDOFF_REQUEST}:{event.target}"
+                        )
                     case _:
-                        LOG.warning(f"Unknown event type {event.event_type}")
-                        return False
+                        # 未知事件类型也要推进队列，避免队头事件永久阻塞后续事件。
+                        LOG.warning(
+                            f"Unknown event type {event.event_type}, skipping event {event.id}"
+                        )
+                        _mark_event_as_published(session, event)
+                        await session.commit()
+                        return True
 
                 await REDIS_CLIENT.publish(
                     redis_channel,

@@ -54,7 +54,7 @@ const afterSales = ref([]);
 const messages = ref([]);
 const historyMessages = ref([]);
 const expandedConversationIds = ref(new Set());
-const conversationId = ref(null);
+const conversationUuid = ref(null);
 const conversationMode = ref("BOT");
 const draft = ref("");
 const chatState = ref("closed");
@@ -94,13 +94,13 @@ const serviceLabel = computed(() =>
 const historyGroups = computed(() => {
   const groups = new Map();
   for (const message of historyMessages.value) {
-    if (!groups.has(message.conversation_id)) {
-      groups.set(message.conversation_id, {
-        id: message.conversation_id,
+    if (!groups.has(message.conversation_uuid)) {
+      groups.set(message.conversation_uuid, {
+        id: message.conversation_uuid,
         messages: [],
       });
     }
-    groups.get(message.conversation_id).messages.push(message);
+    groups.get(message.conversation_uuid).messages.push(message);
   }
   return [...groups.values()]
     .map((group) => ({
@@ -166,10 +166,10 @@ function messageHtml(message) {
   });
 }
 
-function toggleHistoryGroup(conversationId) {
+function toggleHistoryGroup(conversationUuid) {
   const next = new Set(expandedConversationIds.value);
-  if (next.has(conversationId)) next.delete(conversationId);
-  else next.add(conversationId);
+  if (next.has(conversationUuid)) next.delete(conversationUuid);
+  else next.add(conversationUuid);
   expandedConversationIds.value = next;
 }
 
@@ -241,14 +241,14 @@ async function establishSession() {
 async function loadHistory() {
   if (!session.token) return;
   const data = await customerApi.history(session.token);
-  conversationId.value = data.conversation_id;
+  conversationUuid.value = data.conversation_uuid;
   conversationMode.value = data.conversation_mode;
   historyMessages.value = data.messages;
   messages.value = data.messages.filter(
-    (message) => message.conversation_id === conversationId.value,
+    (message) => message.conversation_uuid === conversationUuid.value,
   );
-  if (!expandedConversationIds.value.size && conversationId.value) {
-    expandedConversationIds.value = new Set([conversationId.value]);
+  if (!expandedConversationIds.value.size && conversationUuid.value) {
+    expandedConversationIds.value = new Set([conversationUuid.value]);
   }
   await nextTick();
   messageList.value?.scrollTo({ top: messageList.value.scrollHeight });
@@ -813,7 +813,7 @@ watch(route, loadPage);
               <span class="history-summary">
                 <span>
                   <strong>{{ group.title }}</strong>
-                  <b v-if="group.id === conversationId">当前会话</b>
+                  <b v-if="group.id === conversationUuid">当前会话</b>
                 </span>
                 <small>{{ group.preview }}</small>
               </span>
