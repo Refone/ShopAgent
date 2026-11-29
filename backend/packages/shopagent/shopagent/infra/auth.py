@@ -1,12 +1,25 @@
+import asyncio
+import json
 from functools import partial
 from typing import Annotated
 
 import jwt
-from fastapi import Header, HTTPException, status
-from pydantic import BaseModel, Field
+from fastapi import (
+    Header,
+    HTTPException,
+    WebSocket,
+    WebSocketDisconnect,
+    WebSocketException,
+    status,
+)
+from pydantic import BaseModel, Field, ValidationError
 
 from shopagent.common.settings import get_settings
+from shopagent.infra.logger import LOG
 from shopagent.schemas.enums import UserRole
+
+# Maximum time to wait for the authentication frame after the connection opens.
+AUTHENTICATION_TIMEOUT_SECONDS = 10.0
 
 
 class CurrentUser(BaseModel):
@@ -47,6 +60,53 @@ def decode_access_token(access_token: str) -> CurrentUser:
     )
 
     return CurrentUser.model_validate(payload)
+
+
+def _rejected_websocket(reason: str) -> WebSocketException:
+    """Build a policy-violation exception and log why the connection is rejected."""
+
+    LOG.warning(f"WebSocket authentication rejected: {reason}")
+    return WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason=reason)
+
+
+async def authorized_websocket_user(
+    ws: WebSocket,
+) -> CurrentUser:
+    """Authenticate an accepted WebSocket connection with a JWT sent by the client.
+
+    Browsers cannot set an Authorization header on a WebSocket handshake, so the
+    frontend sends ``{"type": "authenticate", "token": "<JWT>"}`` as its first
+    frame instead. This coroutine waits for that frame, verifies the token and
+    checks the role. The caller must accept the connection before calling it.
+
+    Raises:
+        WebSocketException: If the frame is missing or malformed, the token is
+            invalid/expired, or the role is not allowed. The connection is then
+            closed with code 1008 (policy violation).
+    """
+
+    try:
+        async with asyncio.timeout(AUTHENTICATION_TIMEOUT_SECONDS):
+            payload = await ws.receive_json()
+    except TimeoutError as exc:
+        raise _rejected_websocket("认证失败, 鉴权消息超时") from exc
+    except (WebSocketDisconnect, json.JSONDecodeError) as exc:
+        raise _rejected_websocket("认证失败, 无用户信息") from exc
+
+    if (
+        not isinstance(payload, dict)
+        or payload.get("type") != "authenticate"
+        or not isinstance(payload.get("token"), str)
+        or not payload["token"]
+    ):
+        raise _rejected_websocket("认证失败, 无用户信息")
+
+    try:
+        current_user = decode_access_token(payload["token"])
+    except (jwt.PyJWTError, ValidationError) as exc:
+        raise _rejected_websocket("认证失败, Token 无效或已过期") from exc
+
+    return current_user
 
 
 def require_roles(*roles: str):

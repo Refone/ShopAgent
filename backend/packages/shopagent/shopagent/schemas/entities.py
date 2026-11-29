@@ -9,8 +9,8 @@ from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.schemas.enums import (
     ConversationMode,
-    EventType,
     MessageType,
+    RealtimeEventType,
     TurnStatus,
 )
 
@@ -204,8 +204,7 @@ class RealtimeEvent(Base):
     Attributes:
         id: 64-bit auto-increment event primary key.
         target: Target channel; currently a user ID or the staff public channel.
-        event_type: Type of the event, corresponding to EventType enum.
-        event_payload: JSONB event payload to publish.
+        data: JSONB event payload to publish.
         created_at: Event creation time in UTC with timezone.
         published_at: Publish time; null means not yet marked as published.
     """
@@ -214,8 +213,8 @@ class RealtimeEvent(Base):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     target: Mapped[str] = mapped_column(String(80), index=True)
-    event_type: Mapped[EventType] = mapped_column(String(30), index=True)
-    event_payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    event_type: Mapped[RealtimeEventType] = mapped_column(String(50), index=True)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )

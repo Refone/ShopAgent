@@ -74,7 +74,23 @@ class TurnStatus(StrEnum):
     FAILED = "FAILED"
 
 
-class EventType(StrEnum):
+class ReplyType(StrEnum):
+    """Reply type returned by the AI service.
+
+    Attributes:
+        ANSWER: Normal answer.
+        REQUEST_HANDOFF: Request to hand off to a human agent.
+        CLARIFY: Clarification needed (missing order id or required information).
+        DECLINE: Declined because the request is out of scope.
+    """
+
+    ANSWER = "ANSWER"
+    REQUEST_HANDOFF = "REQUEST_HANDOFF"
+    CLARIFY = "CLARIFY"
+    DECLINE = "DECLINE"
+
+
+class RealtimeEventType(StrEnum):
     """
     Event types for realtime notifications.
 
@@ -82,4 +98,4 @@ class EventType(StrEnum):
         NEW_MESSAGE: Conversation accepted a new message.
     """
 
-    NEW_MESSAGE = "new_message"
+    NEW_MESSAGE = "new_msg"

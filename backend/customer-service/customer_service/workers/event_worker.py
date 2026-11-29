@@ -1,24 +1,89 @@
 """Event Worker 独立进程：轮询 RealtimeEvent 并分发实时通知。"""
 
-# 必须在导入 shopagent.infra.logger 之前设置 APP_NAME。
-
 import asyncio
+import json
 import os
 
+import sqlalchemy
+
+# 必须在导入 shopagent.infra.logger 之前设置 APP_NAME。
 os.environ.setdefault("APP_NAME", "event-worker")
 
+import redis
+from sqlalchemy import select
+
 from customer_service.workers.base import BaseWorker
+from shopagent.common.settings import get_settings
+from shopagent.common.utils import get_utcnow
+from shopagent.infra.logger import LOG
+from shopagent.infra.pgsql import AsyncSession, postgresql_session_factory
+from shopagent.infra.redis_client import REDIS_CLIENT
+from shopagent.schemas.entities import RealtimeEvent
+from shopagent.schemas.enums import RealtimeEventType
+
+
+async def _fetch_unpublish_event(session: AsyncSession) -> RealtimeEvent | None:
+    db_result = await session.execute(
+        select(RealtimeEvent)
+        .where(RealtimeEvent.published_at.is_(None))
+        .order_by(RealtimeEvent.id)
+        .limit(1)
+    )
+
+    return db_result.scalar_one_or_none()
+
+
+def _mark_event_as_published(session: AsyncSession, event: RealtimeEvent) -> None:
+    event.published_at = get_utcnow()
+    session.add(event)
 
 
 class EventWorker(BaseWorker):
-    """Auto scan RealtimeEvent and dispatch notifications.
+    """自动扫描 RealtimeEvent 并分发实时通知。"""
 
-    TODO: 事件处理逻辑尚未实现，当前仅保持进程骨架可运行。
-    """
+    def __init__(self):
+        super().__init__()
+        self._settings = get_settings()
+        self._session_factory = postgresql_session_factory
+        self._interval_ms = self._settings.turn_worker_pull_interval_ms
 
     async def tick(self) -> bool:
         # 尚无事件处理逻辑：空转一个轮询周期
-        return False
+        async with self._session_factory() as session:
+            event: RealtimeEvent | None = await _fetch_unpublish_event(session)
+
+            if event is None:
+                return False
+
+            # Publish the event to Redis
+            try:
+                match event.event_type:
+                    case RealtimeEventType.NEW_MESSAGE:
+                        # 完整频道名（如 new_msg:<user_id>）
+                        redis_channel = (
+                            f"{RealtimeEventType.NEW_MESSAGE}:{event.target}"
+                        )
+                    case _:
+                        LOG.warning(f"Unknown event type {event.event_type}")
+                        return False
+
+                await REDIS_CLIENT.publish(
+                    redis_channel,
+                    json.dumps(event.data, ensure_ascii=False),
+                )
+
+                _mark_event_as_published(session, event)
+
+                await session.commit()
+
+                return True
+            except redis.RedisError as e:
+                LOG.error(f"Failed to publish event {event.id}: {e}")
+            except sqlalchemy.SQLAlchemyError as e:
+                LOG.error(f"Failed to commit event {event.id}: {e}")
+                await session.rollback()
+
+            return False
 
 
 def main() -> None:

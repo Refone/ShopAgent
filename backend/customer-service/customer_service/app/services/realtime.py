@@ -5,7 +5,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopagent.schemas.entities import Conversation, Message, RealtimeEvent
-from shopagent.schemas.enums import EventType
+from shopagent.schemas.enums import RealtimeEventType
 
 
 class RealtimeService:
@@ -16,7 +16,7 @@ class RealtimeService:
         self,
         notify_staff: bool,
         notify_user: str | None,
-        event_type: EventType,
+        event_type: RealtimeEventType,
         data: dict[str, Any],
     ):
         """
@@ -27,23 +27,23 @@ class RealtimeService:
         Args:
             notify_staff (bool): Whether to notify staff.
             notify_user (str | None): User ID to notify, if any.
-            event_type (EventType): Type of the event.
+            event_type (RealtimeEventType): Type of the event.
             data (dict[str, Any]): Event payload data.
         """
 
         if notify_staff:
             event = RealtimeEvent(
-                target="staff",
                 event_type=event_type,
-                event_payload=data,
+                target="staff",
+                data=data,
             )
             self.db_session.add(event)
 
         if notify_user:
             event = RealtimeEvent(
-                target=notify_user,
                 event_type=event_type,
-                event_payload=data,
+                target=f"{notify_user}",
+                data=data,
             )
             self.db_session.add(event)
 
@@ -62,6 +62,13 @@ class RealtimeService:
         await self._add_event(
             notify_staff=True,
             notify_user=conversation.user_id,
-            event_type=EventType.NEW_MESSAGE,
-            data=message.to_dict(),
+            event_type=RealtimeEventType.NEW_MESSAGE,
+            data={
+                "uuid": message.uuid,
+                "conversation_id": conversation.uuid,
+                "role": message.role,
+                "message_type": message.message_type,
+                "content": message.content,
+                "created_at": message.created_at.isoformat(),
+            },
         )

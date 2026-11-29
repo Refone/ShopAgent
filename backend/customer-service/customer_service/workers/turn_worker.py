@@ -6,6 +6,8 @@
 import asyncio
 import os
 
+from shopagent.schemas.message_content import AiReplyContent
+
 os.environ.setdefault("APP_NAME", "turn-worker")
 
 import httpx
@@ -81,6 +83,7 @@ class TurnWorker(BaseWorker):
 
             # Commit the turn status change.
             await session.commit()
+
             return True
 
     async def _claim_turn(self, session: AsyncSession) -> ConversationTurn | None:
@@ -261,13 +264,20 @@ class TurnWorker(BaseWorker):
 
         now = get_utcnow()
 
+        message_content = AiReplyContent(
+            reply_type=ai_result.reply_type,
+            text=ai_result.reply_text,
+            summary=ai_result.handoff_summary,
+            page_action=ai_result.page_action,
+        )
+
         ai_message = Message(
             uuid=get_uid(UUIDPrefix.MESSAGE),
             conversation_id=conversation.id,
             turn_id=turn.id,
             role=MessageRole.AI,
             message_type=MessageType.TEXT,
-            content=ai_result.model_dump(),
+            content=message_content.model_dump(),
             created_at=now,
         )
 
