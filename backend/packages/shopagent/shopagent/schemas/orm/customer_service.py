@@ -25,14 +25,14 @@ from shopagent.schemas.enums import (
 )
 
 
-class Base(DeclarativeBase):
+class CSOrmBase(DeclarativeBase):
     """SQLAlchemy declarative base for database entities.
 
     It shares table metadata and does not map to a table itself.
     """
 
 
-class Conversation(Base):
+class Conversation(CSOrmBase):
     """Customer service conversation for a user.
 
     Records the service mode and activity timestamps, and links messages and
@@ -107,7 +107,7 @@ class Conversation(Base):
         return f"<Conversation id={self.id} uuid={self.uuid} user_id={self.user_id} mode={self.mode}>"
 
 
-class Message(Base):
+class Message(CSOrmBase):
     """A message in a conversation, storing chat records.
 
     The database auto-increment primary key is separate from the business message
@@ -154,7 +154,7 @@ class Message(Base):
         return f"<Message id={self.id} uuid={self.uuid} conversation_id={self.conversation_id} turn_id={self.turn_id} role={self.role} message_type={self.message_type} content={self.content}>"
 
 
-class ConversationTurn(Base):
+class ConversationTurn(CSOrmBase):
     """A conversation turn in AI mode.
 
     A turn can contain one question and one answer, or multiple questions and
@@ -204,7 +204,7 @@ class ConversationTurn(Base):
         return f"<ConversationTurn id={self.id} uuid={self.uuid} conversation_id={self.conversation_id} status={self.status} revision={self.revision}>"
 
 
-class RealtimeEvent(Base):
+class RealtimeEvent(CSOrmBase):
     """Persisted realtime event.
 
     The realtime worker publishes events asynchronously to the target channel.
@@ -233,7 +233,7 @@ class RealtimeEvent(Base):
     )
 
 
-class Handoff(Base):
+class Handoff(CSOrmBase):
     """
     Persisted handoff record for human staff handling a conversation.
 

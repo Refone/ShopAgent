@@ -21,7 +21,7 @@ from shopagent.schemas.enums import (
     RealtimeEventType,
     TurnStatus,
 )
-from shopagent.schemas.orm import (
+from shopagent.schemas.orm.customer_service import (
     Conversation,
     ConversationTurn,
     Message,

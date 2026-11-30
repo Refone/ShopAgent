@@ -3,7 +3,18 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ecommerce_service.models import Logistics, Order, OrderItem, Product, User
+from shopagent.infra.pgsql import (
+    ECOMMERCE_SYNC_DB_ENGINE,
+    ecommerce_sync_db_session_factory,
+)
+from shopagent.schemas.orm.ecommerce_service import (
+    ECOrmBase,
+    Logistics,
+    Order,
+    OrderItem,
+    Product,
+    User,
+)
 
 
 def seed_demo_data(db: Session) -> None:
@@ -145,3 +156,16 @@ def seed_demo_data(db: Session) -> None:
     ]
     db.add_all(orders)
     db.commit()
+
+
+def seed_ecommerce() -> None:
+    """Ensure the ecommerce tables exist, then seed demo data."""
+
+    ECOrmBase.metadata.create_all(ECOMMERCE_SYNC_DB_ENGINE)
+    with ecommerce_sync_db_session_factory() as db:
+        seed_demo_data(db)
+
+
+if __name__ == "__main__":
+    seed_ecommerce()
+    print("E-commerce demo data seeded.")

@@ -46,12 +46,11 @@ ENV_FILE = ROOT / ".env"
 ENV_EXAMPLE = ROOT / ".env.example"
 
 BACKEND_DIR = ROOT / "backend"
-ECOMMERCE_DIR = BACKEND_DIR / "ecommerce-service"
 FRONTEND_DIR = ROOT / "frontend"
 USER_FRONTEND_DIR = FRONTEND_DIR / "user-frontend"
 ADMIN_FRONTEND_DIR = FRONTEND_DIR / "admin-frontend"
 
-COMPOSE_FILE = ECOMMERCE_DIR / "compose.yml"
+COMPOSE_FILE = ROOT / "docker" / "infra.compose.yml"
 APP_COMPOSE_FILE = ROOT / "compose.app.yml"
 RUN_DIR = ROOT / "var" / "run"
 TMP_DIR = ROOT / "var" / "tmp"
@@ -300,6 +299,12 @@ def _validate_config() -> None:
         BACKEND_DIR / "ecommerce-service" / "pyproject.toml",
         COMPOSE_FILE,
         APP_COMPOSE_FILE,
+        BACKEND_DIR
+        / "packages"
+        / "shopagent"
+        / "shopagent"
+        / "scripts"
+        / "postgres_init.sql",
         ROOT / "docker" / "base.Dockerfile",
         ROOT / "docker" / "ecommerce-service.Dockerfile",
         ROOT / "docker" / "customer-service.Dockerfile",
@@ -487,7 +492,7 @@ def _compose(
     check: bool = True,
     announce: bool = True,
 ) -> subprocess.CompletedProcess[str]:
-    """Run docker compose against ecommerce-service/compose.yml（infra + ecommerce）。"""
+    """Run docker compose against docker/infra.compose.yml（infra + ecommerce）。"""
     return _run(
         [
             "docker",
@@ -498,7 +503,7 @@ def _compose(
             str(COMPOSE_FILE),
             *args,
         ],
-        cwd=ECOMMERCE_DIR,
+        cwd=ROOT,
         capture=capture,
         check=check,
         announce=announce,
@@ -1178,8 +1183,8 @@ def _ensure_database_infra() -> None:
     _wait_postgres_container()
 
 
-def _ensure_customer_schema() -> None:
-    _info("同步 customer-service 数据表结构 ...")
+def _ensure_database_schema() -> None:
+    _info("同步 customer_service / ai_service / ecommerce 数据表结构 ...")
     try:
         _app_compose(
             "run",
@@ -1196,51 +1201,16 @@ def _ensure_customer_schema() -> None:
             announce=False,
         )
     except DeployError as exc:
-        raise DeployError(
-            "customer-service 数据表初始化失败，请确认数据库可用。"
-        ) from exc
-
-
-def _reset_ai_database() -> None:
-    user = env("POSTGRES_USER", "customer_service")
-    sql = (
-        "DROP SCHEMA IF EXISTS public CASCADE; "
-        "CREATE SCHEMA public; "
-        "CREATE EXTENSION IF NOT EXISTS vector;"
-    )
-    _info("重置 ai_customer_service ...")
-    result = _compose(
-        "exec",
-        "-T",
-        "postgres",
-        "psql",
-        "-U",
-        user,
-        "-d",
-        "ai_customer_service",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-c",
-        sql,
-        capture=True,
-        check=False,
-        announce=False,
-    )
-    if result.returncode != 0:
-        output = "\n".join(
-            part.strip() for part in (result.stdout, result.stderr) if part
-        )
-        if output:
-            _error(output)
-        raise DeployError("重置 ai_customer_service 失败。")
+        raise DeployError("数据表初始化失败，请确认数据库可用。") from exc
 
 
 def reset_schemas() -> bool:
     """Drop and rebuild every database schema in place from the ORM metadata.
 
-    Mirrors `shopagent.scripts.init_db` and `ecommerce_service.reset_data`:
-    the public schema is dropped and recreated, so tables the ORM no longer
-    knows about disappear as well. Data volumes and containers are kept.
+    `shopagent.scripts.init_db` drops and recreates the public schema of all
+    three databases, so tables the ORM no longer knows about disappear as well.
+    E-commerce demo data is then re-seeded. Data volumes and containers are
+    kept.
     """
 
     _prepare()
@@ -1252,9 +1222,9 @@ def reset_schemas() -> bool:
         build_customer_service()
 
     _section("重置数据库")
-    _info("清空 customer_service / ecommerce / ai_customer_service 并重建 ...")
+    _info("清空 customer_service / ecommerce / ai_service 并重建 ...")
 
-    _info("重建 customer-service 数据库 ...")
+    _info("重建三个数据库的数据表 ...")
     _app_compose(
         "run",
         "--rm",
@@ -1267,7 +1237,7 @@ def reset_schemas() -> bool:
         "-y",
     )
 
-    _info("重建 ecommerce 数据库并写入演示数据 ...")
+    _info("写入 ecommerce 演示数据 ...")
     _compose(
         "run",
         "--rm",
@@ -1276,10 +1246,8 @@ def reset_schemas() -> bool:
         "app",
         "python",
         "-m",
-        "ecommerce_service.reset_data",
+        "shopagent.scripts.seed_ecommerce",
     )
-
-    _reset_ai_database()
 
     # 数据库清空后，Redis 里的事件与订阅状态也一并丢弃
     _info("清空 Redis 事件与订阅状态 ...")
@@ -1307,7 +1275,7 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     _section("重置全部数据库")
     _warn(
         "该操作会删除 PostgreSQL 数据卷（customer_service / ecommerce / "
-        "ai_customer_service）和 Redis 数据，且不可恢复。"
+        "ai_service）和 Redis 数据，且不可恢复。"
     )
     if not _confirm("确认继续吗？", assume_yes):
         _info("已取消数据库重置")
@@ -1326,23 +1294,9 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     _compose("up", "-d", "postgres", "redis")
     _wait_postgres_container()
 
-    if not _compose_image_exists("app"):
-        build_ecommerce_service()
-    _info("重建 ecommerce 数据库并写入演示数据 ...")
-    _compose(
-        "run",
-        "--rm",
-        "--no-deps",
-        "-T",
-        "app",
-        "python",
-        "-m",
-        "ecommerce_service.reset_data",
-    )
-
     if not _app_compose_image_exists("customer-service"):
         build_customer_service()
-    _info("重建 customer-service 数据库 ...")
+    _info("重建三个数据库的数据表 ...")
     _app_compose(
         "run",
         "--rm",
@@ -1355,7 +1309,19 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
         "-y",
     )
 
-    _reset_ai_database()
+    if not _compose_image_exists("app"):
+        build_ecommerce_service()
+    _info("写入 ecommerce 演示数据 ...")
+    _compose(
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "app",
+        "python",
+        "-m",
+        "shopagent.scripts.seed_ecommerce",
+    )
     _compose(
         "exec",
         "-T",
@@ -1466,7 +1432,7 @@ def deploy_customer_service() -> bool:
 
     _prepare()
     _ensure_database_infra()
-    _ensure_customer_schema()
+    _ensure_database_schema()
 
     host = env("CUSTOMER_SERVICE_HOST", "127.0.0.1")
     port = env_int("CUSTOMER_SERVICE_PORT", 18000)
@@ -1975,7 +1941,7 @@ def _compose_meta(refresh: bool = False) -> dict[str, tuple[str, str]]:
 
     meta = dict(_COMPOSE_DEFAULTS)
     env_file = ENV_FILE if ENV_FILE.exists() else ENV_EXAMPLE
-    for compose_file, cwd in ((COMPOSE_FILE, ECOMMERCE_DIR), (APP_COMPOSE_FILE, ROOT)):
+    for compose_file, cwd in ((COMPOSE_FILE, ROOT), (APP_COMPOSE_FILE, ROOT)):
         try:
             result = _run(
                 [
@@ -4046,7 +4012,7 @@ class _Tui:
         self.modal = _Modal(
             "Reset DB",
             [
-                f"Drop and rebuild: {customer_db}, ecommerce, ai_customer_service.",
+                f"Drop and rebuild: {customer_db}, ecommerce, ai_service.",
                 "E-commerce demo data is re-seeded and Redis is flushed.",
                 "",
                 "All current data will be lost. This cannot be undone.",

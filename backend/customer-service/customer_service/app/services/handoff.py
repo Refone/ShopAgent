@@ -11,7 +11,12 @@ from shopagent.schemas.enums import (
     HandoffStatus,
     RealtimeEventType,
 )
-from shopagent.schemas.orm import Conversation, Handoff, Message, RealtimeEvent
+from shopagent.schemas.orm.customer_service import (
+    Conversation,
+    Handoff,
+    Message,
+    RealtimeEvent,
+)
 from shopagent.template.chat_template import HANDOFF_CONNECTED
 
 

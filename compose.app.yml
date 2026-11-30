@@ -4,8 +4,8 @@
 # 与 ai-service（deploy.py 构建，Dockerfile 见 docker/<component>.Dockerfile，
 # 依赖共享基础镜像 shopagent/backend-base）。turn-worker / event-worker
 # 是 customer-service 的外挂进程，用 command 覆盖从同一镜像启动。
-# PostgreSQL / Redis 复用 ecommerce-service/compose.yml 的容器，
-# 通过 external 网络连接；因此需要先启动 ecommerce 项目的 infra
+# PostgreSQL / Redis 复用 docker/infra.compose.yml 的容器，
+# 通过 external 网络连接；因此需要先启动 infra 项目
 # （deploy.py 会自动处理）。
 # 环境变量统一来自仓库顶层 .env，启动时显式指定：
 # docker compose --env-file ../.env up -d
@@ -35,6 +35,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
       CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      AI_SERVICE_DB: ${AI_SERVICE_DB:-ai_service}
+      ECOMMERCE_SERVICE_DB: ${ECOMMERCE_SERVICE_DB:-ecommerce}
       JWT_SECRET: ${JWT_SECRET:-shopagent-dev-jwt-secret-please-change-me}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       REDIS_HOST: ecommerce-redis
@@ -83,6 +85,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
       CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
+      AI_SERVICE_DB: ${AI_SERVICE_DB:-ai_service}
+      ECOMMERCE_SERVICE_DB: ${ECOMMERCE_SERVICE_DB:-ecommerce}
       REDIS_HOST: ecommerce-redis
       REDIS_PORT: "6379"
     healthcheck:

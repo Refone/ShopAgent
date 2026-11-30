@@ -18,7 +18,7 @@ from customer_service.workers.base import BaseWorker
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
-from shopagent.infra.pgsql import AsyncSession, postgresql_session_factory
+from shopagent.infra.pgsql import AsyncSession, cs_db_session_factory
 from shopagent.schemas.api.ai_service import (
     AgentRunRequest,
     AgentRunResponse,
@@ -28,7 +28,11 @@ from shopagent.schemas.enums import (
     MessageType,
     TurnStatus,
 )
-from shopagent.schemas.orm import Conversation, ConversationTurn, Message
+from shopagent.schemas.orm.customer_service import (
+    Conversation,
+    ConversationTurn,
+    Message,
+)
 
 
 class TurnWorker(BaseWorker):
@@ -40,7 +44,7 @@ class TurnWorker(BaseWorker):
     def __init__(self):
         super().__init__()
         self._settings = get_settings()
-        self._session_factory = postgresql_session_factory
+        self._session_factory = cs_db_session_factory
         self._interval_ms = self._settings.turn_worker_pull_interval_ms
 
     @property

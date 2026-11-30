@@ -14,7 +14,7 @@ from shopagent.schemas.enums import (
     MessageType,
     RealtimeEventType,
 )
-from shopagent.schemas.orm import Conversation, Message, RealtimeEvent
+from shopagent.schemas.orm.customer_service import Conversation, Message, RealtimeEvent
 
 
 async def insert_system_message(

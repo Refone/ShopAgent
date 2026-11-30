@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     ecommerce_service_db: str = Field(
         "ecommerce", description="Database name used by ecommerce-service."
     )
+    ai_service_db: str = Field(
+        "ai_service", description="Database name used by ai-service."
+    )
 
     # JWT
     # 兜底值与 .env.example 保持一致，仅供本地开发；正式环境必须由 .env 覆盖。
@@ -173,13 +176,18 @@ class Settings(BaseSettings):
 
     @computed_field(description="PostgreSQL connection URL.")
     @property
-    def postgres_url(self) -> str:
+    def customer_database_url(self) -> str:
         return self._postgres_url(self.customer_service_db)
 
     @computed_field(description="PostgreSQL connection URL for ecommerce-service.")
     @property
     def ecommerce_database_url(self) -> str:
         return self._postgres_url(self.ecommerce_service_db)
+
+    @computed_field(description="PostgreSQL connection URL for ai-service.")
+    @property
+    def ai_database_url(self) -> str:
+        return self._postgres_url(self.ai_service_db)
 
     @computed_field(description="AI service URL.")
     @property
@@ -195,6 +203,6 @@ def get_settings() -> Settings:
 if __name__ == "__main__":
     settings = get_settings()
 
-    print(settings.postgres_url)
+    print(settings.customer_database_url)
     print(settings.ai_service_url)
     print(settings.resolved_log_dir)

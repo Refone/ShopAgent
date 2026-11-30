@@ -104,13 +104,13 @@ def api_client(api_base_url: str) -> Iterator[httpx.Client]:
 
 @pytest.fixture(scope="session")
 def db_engine(settings: Settings) -> Iterator[Engine]:
-    engine = create_engine(settings.postgres_url, pool_pre_ping=True)
+    engine = create_engine(settings.customer_database_url, pool_pre_ping=True)
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     except Exception as exc:  # noqa: BLE001
         engine.dispose()
-        pytest.fail(f"无法连接 PostgreSQL（{settings.postgres_url}）：{exc}")
+        pytest.fail(f"无法连接 PostgreSQL（{settings.customer_database_url}）：{exc}")
 
     yield engine
     engine.dispose()

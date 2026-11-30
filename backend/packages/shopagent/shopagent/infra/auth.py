@@ -1,5 +1,6 @@
 import asyncio
 import json
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Annotated
 
@@ -50,6 +51,14 @@ def authorized_user(
     return current_user
 
 
+def get_current_user(
+    authorization: Annotated[str | None, Header()] = None,
+) -> CurrentUser:
+    """Authenticate any authenticated user regardless of role."""
+
+    return authorized_user(tuple(UserRole), authorization)
+
+
 def decode_access_token(access_token: str) -> CurrentUser:
     settings = get_settings()
 
@@ -60,6 +69,15 @@ def decode_access_token(access_token: str) -> CurrentUser:
     )
 
     return CurrentUser.model_validate(payload)
+
+
+def create_access_token(current_user: CurrentUser, expires_hours: int = 24) -> str:
+    """Create a JWT access token for the given user."""
+
+    settings = get_settings()
+    payload = current_user.model_dump()
+    payload["exp"] = datetime.now(UTC) + timedelta(hours=expires_hours)
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
 def _rejected_websocket(reason: str) -> WebSocketException:

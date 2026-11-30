@@ -37,4 +37,4 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 ENV PATH="/app/.venv/bin:$PATH"
 
 # 启动命令由 compose 的 command 覆盖；此处仅作独立运行时的默认值
-CMD ["uvicorn", "ecommerce_service.main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["uvicorn", "ecommerce_service.app:app", "--host", "0.0.0.0", "--port", "8001"]

@@ -144,3 +144,16 @@ class HandoffStatus(StrEnum):
     WAITING = "WAITING"
     ACTIVE = "ACTIVE"
     RESOLVED = "RESOLVED"
+
+
+class AgentTraceStatus(StrEnum):
+    """AgentTrace 执行轨迹状态"""
+
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class ToolResultCode(StrEnum):
+    TOOL_CALL_FAILED = "TOOL_CALL_FAILED"
+    KNOWLEDGE_SEARCH_COMPLETED = "KNOWLEDGE_SEARCH_COMPLETED"
