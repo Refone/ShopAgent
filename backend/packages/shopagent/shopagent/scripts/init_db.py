@@ -4,7 +4,7 @@ import asyncio
 from sqlalchemy import text
 
 from shopagent.infra.pgsql import POSTGRESQL_ENGINE
-from shopagent.schemas.entities import Base
+from shopagent.schemas.orm import Base
 
 
 async def reset_database(create_only: bool = False) -> None:

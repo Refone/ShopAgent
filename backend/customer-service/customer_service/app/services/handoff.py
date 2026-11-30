@@ -2,13 +2,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shopagent.common.utils import get_utcnow
-from shopagent.schemas.entities import Conversation, Handoff, RealtimeEvent
 from shopagent.schemas.enums import (
     ConversationMode,
     HandoffStatus,
     RealtimeEventType,
     UserRole,
 )
+from shopagent.schemas.orm import Conversation, Handoff, RealtimeEvent
 
 
 class HandoffService:

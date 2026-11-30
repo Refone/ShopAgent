@@ -4,8 +4,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from shopagent.schemas.entities import Conversation, Message, RealtimeEvent
 from shopagent.schemas.enums import RealtimeEventType
+from shopagent.schemas.orm import Conversation, Message, RealtimeEvent
 
 
 class RealtimeService:

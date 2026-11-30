@@ -18,8 +18,8 @@ from shopagent.common.utils import get_utcnow
 from shopagent.infra.logger import LOG
 from shopagent.infra.pgsql import AsyncSession, postgresql_session_factory
 from shopagent.infra.redis_client import REDIS_CLIENT
-from shopagent.schemas.entities import RealtimeEvent
 from shopagent.schemas.enums import RealtimeEventType
+from shopagent.schemas.orm import RealtimeEvent
 
 
 async def _fetch_unpublish_event(session: AsyncSession) -> RealtimeEvent | None:

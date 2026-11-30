@@ -24,12 +24,12 @@ from shopagent.schemas.ai import (
     AgentRunResponse,
     MessageContent,
 )
-from shopagent.schemas.entities import Conversation, ConversationTurn, Message
 from shopagent.schemas.enums import (
     MessageRole,
     MessageType,
     TurnStatus,
 )
+from shopagent.schemas.orm import Conversation, ConversationTurn, Message
 
 
 class TurnWorker(BaseWorker):

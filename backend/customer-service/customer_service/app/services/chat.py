@@ -7,13 +7,6 @@ from customer_service.app.services.handoff import HandoffService
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
-from shopagent.schemas.api import ChatMessageRequest
-from shopagent.schemas.entities import (
-    Conversation,
-    ConversationTurn,
-    Message,
-    RealtimeEvent,
-)
 from shopagent.schemas.enums import (
     ConversationMode,
     MessageRole,
@@ -22,6 +15,12 @@ from shopagent.schemas.enums import (
     TurnStatus,
 )
 from shopagent.schemas.message_content import TextContent
+from shopagent.schemas.orm import (
+    Conversation,
+    ConversationTurn,
+    Message,
+    RealtimeEvent,
+)
 from shopagent.template.chat_template import TEMPLATE_HUMAN_HANDOFF_REQUESTED
 
 
@@ -70,8 +69,10 @@ class ChatService:
     async def accept_user_message(
         self,
         user_id: str,
-        payload: ChatMessageRequest,
-    ):
+        message_uuid: str,
+        message_type: str,
+        message_content: str,
+    ) -> str:
         """
         Accept and process a message sent by the frontend.
 
@@ -81,16 +82,18 @@ class ChatService:
         4. Commit the database session.
         """
 
-        LOG.info(f"Accepting message from user_id={user_id} with payload={payload}")
+        LOG.info(
+            f"Accepting message from user_id={user_id} with message_uuid={message_uuid} message_type={message_type} message_content={message_content}"
+        )
 
         # Guard against duplicate submissions.
         db_result = await self._db.execute(
-            select(Message).where(Message.uuid == payload.message_id)
+            select(Message).where(Message.uuid == message_uuid)
         )
         existing_message = db_result.scalar_one_or_none()
         if existing_message:
             LOG.warning(f"Message already exists: {existing_message.uuid}")
-            return payload
+            return "failed"
 
         # Ensure the conversation exists.
         conversation = await self._ensure_conversation(user_id)
@@ -98,11 +101,11 @@ class ChatService:
 
         # Create the message entity.
         new_message = Message(
-            uuid=payload.message_id,
+            uuid=message_uuid,
             conversation_id=conversation.id,
             role=MessageRole.USER,
-            message_type=payload.type,
-            content=payload.content,
+            message_type=message_type,
+            content=message_content,
         )
 
         self._db.add(new_message)
@@ -116,16 +119,15 @@ class ChatService:
                 # AI mode.
                 # 如果捕获【人工服务】关键词，触发人工服务请求。
                 if (
-                    payload.type == MessageType.TEXT
-                    and "人工服务" in payload.content.get("text")
+                    message_type == MessageType.TEXT
+                    and "人工服务" in message_content.get("text")
                 ):
                     await self._handoff_service.request_handoff(conversation)
                     await self.insert_system_message(
                         conversation,
                         TEMPLATE_HUMAN_HANDOFF_REQUESTED,
                     )
-                    await self._db.commit()
-                    return payload
+                    return "handoff"
 
                 # Get a conversation turn:
                 #   1. no active turn -> create a new turn
@@ -143,10 +145,9 @@ class ChatService:
                 # Other modes.
                 pass
 
-        await self._db.commit()
         LOG.info(f"Committed message {new_message} to the database")
 
-        return payload
+        return "success"
 
     # FIXME: 感觉确认会话的逻辑应该放到前端，并且调用接口前就该搞清楚 conversation id
     async def _ensure_conversation(self, user_id: str) -> Conversation:
@@ -277,8 +278,6 @@ class ChatService:
         all_messages = [dict(row) for row in db_result.mappings().all()]
 
         conversation = await self._ensure_conversation(user_id)
-
-        await self._db.commit()
 
         LOG.info(
             f"Fetched {len(all_messages)} messages, current conversation({conversation.mode}): {conversation.id}"

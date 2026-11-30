@@ -346,7 +346,7 @@ async function sendPayload(type, content) {
     updateAiProcessing();
   }
   const optimistic = {
-    message_id: newId("msg"),
+    message_uuid: newId("msg"),
     role: "USER",
     type,
     content,
@@ -355,19 +355,19 @@ async function sendPayload(type, content) {
   appendMessage(optimistic);
   try {
     await customerApi.send(session.token, {
-      message_id: optimistic.message_id,
+      message_uuid: optimistic.message_uuid,
       type,
       content,
     });
     const current = messages.value.find(
-      (item) => item.message_id === optimistic.message_id,
+      (item) => item.message_uuid === optimistic.message_uuid,
     );
     if (current?.delivery_status === "sending")
       current.delivery_status = "sent";
   } catch (cause) {
     updateAiProcessing();
     const current = messages.value.find(
-      (item) => item.message_id === optimistic.message_id,
+      (item) => item.message_uuid === optimistic.message_uuid,
     );
     if (current?.delivery_status === "sending")
       current.delivery_status = "failed";

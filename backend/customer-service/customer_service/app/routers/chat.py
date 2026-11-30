@@ -1,10 +1,11 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 
-from customer_service.app.dependencies import ChatServiceDep
+from customer_service.app.dependencies import DBSessionDep
+from customer_service.app.services.chat import ChatService
 from shopagent.infra.auth import CurrentUser, require_roles
-from shopagent.schemas.api import ChatMessageRequest
+from shopagent.schemas.api import ChatMessageRequest, ChatMessageResponse
 
 router = APIRouter(
     prefix="/api/v1/chat",
@@ -18,13 +19,28 @@ router = APIRouter(
 )
 async def post_messages(
     payload: ChatMessageRequest,
-    chat_service: ChatServiceDep,
+    db_session: DBSessionDep,
     user: Annotated[CurrentUser, Depends(require_roles("user"))],
 ):
 
-    result = await chat_service.accept_user_message(user.user_id, payload)
+    chat_service = ChatService(db_session)
 
-    return result
+    try:
+        result = await chat_service.accept_user_message(
+            user.user_id,
+            payload.message_uuid,
+            payload.type,
+            payload.content,
+        )
+
+        await db_session.commit()
+        return ChatMessageResponse(result=result)
+    except Exception as e:
+        await db_session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e),
+        ) from e
 
 
 @router.get(
@@ -32,10 +48,19 @@ async def post_messages(
     summary="获取历史消息",
 )
 async def get_history(
-    chat_service: ChatServiceDep,
+    db_session: DBSessionDep,
     user: Annotated[CurrentUser, Depends(require_roles("user"))],
 ) -> dict[str, Any]:
 
-    result = await chat_service.get_history(user.user_id)
+    chat_service = ChatService(db_session)
 
-    return result
+    try:
+        result = await chat_service.get_history(user.user_id)
+        await db_session.commit()
+        return result
+    except Exception as e:
+        await db_session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e),
+        ) from e
