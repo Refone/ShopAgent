@@ -53,7 +53,7 @@ def test_realtime_push_chain(
     chat_user: str,
     ws_url: str,
 ) -> None:
-    message_id = f"msg_test_{uuid.uuid4().hex}"
+    message_uuid = f"msg_test_{uuid.uuid4().hex}"
 
     # 1. 建立 ws 连接并鉴权，收到 connected 后通道可用
     with connect(ws_url, open_timeout=10.0) as ws:
@@ -66,7 +66,7 @@ def test_realtime_push_chain(
             "/api/v1/chat/messages",
             headers=customer_headers,
             json={
-                "message_id": message_id,
+                "message_uuid": message_uuid,
                 "type": "text",
                 "content": {"text": CHAT_TEXT},
             },
@@ -77,7 +77,7 @@ def test_realtime_push_chain(
         event = json.loads(ws.recv(timeout=EVENT_TIMEOUT_SECONDS))
 
     assert event["role"] == "AI"
-    assert event["uuid"] != message_id
+    assert event["uuid"] != message_uuid
     assert event["content"]["text"] == f"Get your question: {CHAT_TEXT}"
 
     # 4. 落库断言：轮次完成、消息成对、通知记录已发布
