@@ -1222,6 +1222,69 @@ def _reset_ai_database() -> None:
         raise DeployError("重置 ai_customer_service 失败。")
 
 
+def reset_schemas() -> bool:
+    """Drop and rebuild every database schema in place from the ORM metadata.
+
+    Mirrors `shopagent.scripts.init_db` and `ecommerce_service.reset_data`:
+    the public schema is dropped and recreated, so tables the ORM no longer
+    knows about disappear as well. Data volumes and containers are kept.
+    """
+
+    _prepare()
+    _require_docker()
+    _ensure_database_infra()
+    if not _compose_image_exists("app"):
+        build_ecommerce_service()
+    if not _app_compose_image_exists("customer-service"):
+        build_customer_service()
+
+    _section("重置数据库")
+    _info("清空 customer_service / ecommerce / ai_customer_service 并重建 ...")
+
+    _info("重建 customer-service 数据库 ...")
+    _app_compose(
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "customer-service",
+        "python",
+        "-m",
+        "shopagent.scripts.init_db",
+        "-y",
+    )
+
+    _info("重建 ecommerce 数据库并写入演示数据 ...")
+    _compose(
+        "run",
+        "--rm",
+        "--no-deps",
+        "-T",
+        "app",
+        "python",
+        "-m",
+        "ecommerce_service.reset_data",
+    )
+
+    _reset_ai_database()
+
+    # 数据库清空后，Redis 里的事件与订阅状态也一并丢弃
+    _info("清空 Redis 事件与订阅状态 ...")
+    _compose(
+        "exec",
+        "-T",
+        "redis",
+        "redis-cli",
+        "FLUSHALL",
+        capture=True,
+        check=False,
+        announce=False,
+    )
+
+    _ok("数据库已重置")
+    return True
+
+
 def reset_all_databases(assume_yes: bool = False) -> bool:
     """Reset databases."""
 
@@ -1819,6 +1882,10 @@ _SPECS = (
     _Spec("postgres", "ecommerce-pg", "ecommerce-postgres", "infra", "postgres"),
 )
 _SPEC_BY_KEY = {spec.key: spec for spec in _SPECS}
+
+# Status 页 X: Reset DB 的任务目标（不是服务行，仅用于任务状态与日志）
+_DB_TARGET = _Target("database", "database", "database")
+
 _DEPLOY_ORDER = (
     "postgres",
     "redis",
@@ -3198,6 +3265,8 @@ class _Tui:
         if not any(self.runner.has_row(key) for key in _STOP_ORDER):
             options.append(("Z", ":Stop All", None))
         options.append(("L", ":Log", None))
+        if not self.runner.has_row(_DB_TARGET.key):
+            options.append(("X", ":Reset DB", None))
         if self.runner.busy():
             options.append(("K", ":Cancel", None))
         return options
@@ -3853,6 +3922,8 @@ class _Tui:
             self._stop_all()
         elif name == "l":
             self._open_log(_SPECS[self.sel])
+        elif name == "x":
+            self._reset_database()
         elif name == "k":
             self._cancel()
 
@@ -3942,6 +4013,35 @@ class _Tui:
         ]
         self.runner.submit(jobs)
         self.flash(f"Stop All: {len(jobs)} tasks queued.")
+
+    def _reset_database(self) -> None:
+        """X: drop and rebuild every database schema from the ORM metadata."""
+
+        if self.runner.has_row(_DB_TARGET.key):
+            self.flash("Reset DB is already pending.")
+            return
+
+        def start() -> None:
+            job = _Job(_DB_TARGET, "Reset DB", "Resetting", reset_schemas)
+            self.runner.submit([job])
+            self.flash("Reset DB: task queued.")
+
+        def noop() -> None:
+            pass
+
+        customer_db = env("CUSTOMER_SERVICE_DB", "customer_service")
+        self.modal = _Modal(
+            "Reset DB",
+            [
+                f"Drop and rebuild: {customer_db}, ecommerce, ai_customer_service.",
+                "E-commerce demo data is re-seeded and Redis is flushed.",
+                "",
+                "All current data will be lost. This cannot be undone.",
+            ],
+            "Y: Reset   N / Esc: Cancel",
+            {"y": start, "n": noop, "esc": noop},
+            danger=True,
+        )
 
     def _cancel(self, key: str | None = None) -> None:
         if self.runner.cancel(key):
