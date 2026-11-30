@@ -83,7 +83,7 @@ class MessageRole(StrEnum):
     USER = "USER"
     AI = "AI"
     HUMAN = "HUMAN"
-    SYSTEM = "AI"  # Adapt frontend, treat system messages as AI messages
+    SYSTEM = "SYSTEM"  # 前端显示暂无区分，与 "AI" 显示相同
 
 
 class TurnStatus(StrEnum):

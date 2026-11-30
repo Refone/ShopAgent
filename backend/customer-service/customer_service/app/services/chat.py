@@ -3,7 +3,13 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from customer_service.app.services.handoff import HandoffService
+from customer_service.app.services.handoff import (
+    HandoffService,  # TODO: remove dependency
+)
+from customer_service.app.services.shared import (
+    insert_system_message,
+    post_notification,
+)
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
@@ -19,7 +25,6 @@ from shopagent.schemas.orm import (
     Conversation,
     ConversationTurn,
     Message,
-    RealtimeEvent,
 )
 from shopagent.template.chat_template import TEMPLATE_HUMAN_HANDOFF_REQUESTED
 
@@ -30,41 +35,37 @@ class ChatService:
         self._db = db_session
         self._handoff_service = HandoffService(db_session)
 
-    async def insert_system_message(
+    async def reply_to_user(
         self,
         conversation: Conversation,
-        message: str,
+        message_text: str,
     ) -> None:
+        """
+        Reply to the user in the given conversation with the provided message text.
+        """
         now = get_utcnow()
 
-        system_message = Message(
+        reply_message = Message(
             uuid=get_uid(UUIDPrefix.MESSAGE),
             conversation_id=conversation.id,
-            role=MessageRole.SYSTEM,
+            role=MessageRole.HUMAN,
             message_type=MessageType.TEXT,
-            content=TextContent(text=message).model_dump(),
+            content=TextContent(text=message_text).model_dump(),
             created_at=now,
         )
 
-        self._db.add(system_message)
+        self._db.add(reply_message)
         await self._db.flush()
 
-        new_msg_event = RealtimeEvent(
-            target=conversation.user_id,
-            event_type=RealtimeEventType.NEW_MESSAGE,
-            created_at=now,
-            published_at=None,
-            data={
-                "conversation_mode": conversation.mode,
-                "uuid": system_message.uuid,
-                "conversation_uuid": conversation.uuid,
-                "role": system_message.role,
-                "message_type": system_message.message_type,
-                "content": system_message.content,
-                "created_at": system_message.created_at.isoformat(),
-            },
+        conversation.update_last_active(now)
+
+        await post_notification(
+            db_session=self._db,
+            conversation=conversation,
+            message=reply_message,
+            notification_type=RealtimeEventType.NEW_MESSAGE,
+            notify_user=True,
         )
-        self._db.add(new_msg_event)
 
     async def accept_user_message(
         self,
@@ -81,7 +82,6 @@ class ChatService:
         3. Route message processing by conversation mode.
         4. Commit the database session.
         """
-
         LOG.info(
             f"Accepting message from user_id={user_id} with message_uuid={message_uuid} message_type={message_type} message_content={message_content}"
         )
@@ -123,9 +123,11 @@ class ChatService:
                     and "人工服务" in message_content.get("text")
                 ):
                     await self._handoff_service.request_handoff(conversation)
-                    await self.insert_system_message(
-                        conversation,
-                        TEMPLATE_HUMAN_HANDOFF_REQUESTED,
+                    await insert_system_message(
+                        db_session=self._db,
+                        conversation=conversation,
+                        message_text=TEMPLATE_HUMAN_HANDOFF_REQUESTED,
+                        notify_user=True,
                     )
                     return "handoff"
 
@@ -140,7 +142,13 @@ class ChatService:
 
             case ConversationMode.QUEUED | ConversationMode.HUMAN:
                 # Human mode.
-                pass
+                await post_notification(
+                    db_session=self._db,
+                    conversation=conversation,
+                    message=new_message,
+                    notification_type=RealtimeEventType.NEW_MESSAGE,
+                    notify_staff=True,
+                )
             case _:
                 # Other modes.
                 pass

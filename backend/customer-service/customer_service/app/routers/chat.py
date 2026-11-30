@@ -9,6 +9,7 @@ from shopagent.schemas.api.customer_service import (
     ChatMessageRequest,
     ChatMessageResponse,
 )
+from shopagent.schemas.enums import UserRole
 
 router = APIRouter(
     prefix="/api/v1/chat",
@@ -23,7 +24,7 @@ router = APIRouter(
 async def post_messages(
     payload: ChatMessageRequest,
     db_session: DBSessionDep,
-    user: Annotated[CurrentUser, Depends(require_roles("user"))],
+    user: Annotated[CurrentUser, Depends(require_roles(UserRole.USER))],
 ):
 
     chat_service = ChatService(db_session)
@@ -52,7 +53,7 @@ async def post_messages(
 )
 async def get_history(
     db_session: DBSessionDep,
-    user: Annotated[CurrentUser, Depends(require_roles("user"))],
+    user: Annotated[CurrentUser, Depends(require_roles(UserRole.USER))],
 ) -> dict[str, Any]:
 
     chat_service = ChatService(db_session)

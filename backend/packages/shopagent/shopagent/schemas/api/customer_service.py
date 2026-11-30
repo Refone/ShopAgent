@@ -45,3 +45,10 @@ class ChatMessageRequest(BaseModel):
             "message cards."
         ),
     )
+
+
+class ReplyRequest(BaseModel):
+    text: str = Field(
+        title="Reply text",
+        description="The text content of the reply message.",
+    )

@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from customer_service.app.routers import chat, realtime
+from customer_service.app.routers import chat, handoff, realtime
 from shopagent.common.settings import get_settings
 
 app = FastAPI()
@@ -16,3 +16,4 @@ app.add_middleware(
 
 app.include_router(chat.router)
 app.include_router(realtime.router)
+app.include_router(handoff.router)
