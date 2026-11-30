@@ -35,7 +35,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
       CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
-      JWT_SECRET: ${JWT_SECRET:-ecommerce-secret}
+      JWT_SECRET: ${JWT_SECRET:-shopagent-dev-jwt-secret-please-change-me}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       REDIS_HOST: ecommerce-redis
       REDIS_PORT: "6379"
@@ -111,7 +111,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
       CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
-      JWT_SECRET: ${JWT_SECRET:-ecommerce-secret}
+      JWT_SECRET: ${JWT_SECRET:-shopagent-dev-jwt-secret-please-change-me}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       REDIS_HOST: ecommerce-redis
       REDIS_PORT: "6379"

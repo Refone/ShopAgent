@@ -266,6 +266,16 @@ def _validate_config() -> None:
             + "\n请根据 .env.example 补全 .env，或运行 python deploy.py env --force"
         )
 
+    # HS256 要求密钥至少 32 字节（RFC 7518 §3.2）；过短密钥会让 PyJWT 告警。
+    # 部署前直接拦截，避免把公开模板值或过短密钥带到运行环境。
+    jwt_secret_bytes = len(env("JWT_SECRET").encode("utf-8"))
+    if jwt_secret_bytes < 32:
+        raise DeployError(
+            f"JWT_SECRET 长度不足 32 字节（当前 {jwt_secret_bytes} 字节），"
+            "HS256 要求至少 32 字节（RFC 7518 §3.2）。\n"
+            "请运行 openssl rand -hex 32 生成新值并更新 .env。"
+        )
+
     ports: dict[str, int] = {}
     for key, default in DEFAULT_PORTS.items():
         port = env_int(key, default)
@@ -887,7 +897,10 @@ _BASE_IMAGE = "shopagent/backend-base:latest"
 # 组件 -> Dockerfile 中 COPY 的源码目录（相对 backend/）。
 # 用于计算构建指纹：同一次运行内输入未变化时跳过重复构建。
 _COMPONENT_SOURCES: dict[str, tuple[str, ...]] = {
-    "ecommerce-service": ("ecommerce-service/ecommerce_service",),
+    "ecommerce-service": (
+        "packages/shopagent/shopagent",
+        "ecommerce-service/ecommerce_service",
+    ),
     "customer-service": (
         "packages/shopagent/shopagent",
         "customer-service/customer_service",

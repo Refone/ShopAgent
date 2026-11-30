@@ -54,9 +54,16 @@ class Settings(BaseSettings):
     customer_service_db: str = Field(
         "customer_service", description="Database name used by customer-service."
     )
+    ecommerce_service_db: str = Field(
+        "ecommerce", description="Database name used by ecommerce-service."
+    )
 
     # JWT
-    jwt_secret: str = Field("ecommerce-secret", description="JWT secret.")
+    # 兜底值与 .env.example 保持一致，仅供本地开发；正式环境必须由 .env 覆盖。
+    # HS256 要求密钥至少 32 字节（RFC 7518 §3.2），过短时 PyJWT 会告警。
+    jwt_secret: str = Field(
+        "shopagent-dev-jwt-secret-please-change-me", description="JWT secret."
+    )
     jwt_algorithm: str = Field(
         "HS256", description="JWT signing and verification algorithm."
     )
@@ -149,20 +156,30 @@ class Settings(BaseSettings):
             )
         )
 
-    @computed_field(description="PostgreSQL connection URL.")
-    @property
-    def postgres_url(self) -> str:
+    def _postgres_url(self, database: str) -> str:
+        """Build a PostgreSQL connection URL for the given database name."""
+
         user = quote(self.postgres_user, safe="")
         password = quote(self.postgres_password, safe="")
-        database = quote(self.customer_service_db, safe="")
+        quoted_database = quote(database, safe="")
         host = self.postgres_host
         if ":" in host and not host.startswith("["):
             host = f"[{host}]"
 
         return (
             f"postgresql+psycopg://{user}:{password}"
-            f"@{host}:{self.postgres_port}/{database}"
+            f"@{host}:{self.postgres_port}/{quoted_database}"
         )
+
+    @computed_field(description="PostgreSQL connection URL.")
+    @property
+    def postgres_url(self) -> str:
+        return self._postgres_url(self.customer_service_db)
+
+    @computed_field(description="PostgreSQL connection URL for ecommerce-service.")
+    @property
+    def ecommerce_database_url(self) -> str:
+        return self._postgres_url(self.ecommerce_service_db)
 
     @computed_field(description="AI service URL.")
     @property

@@ -1,4 +1,5 @@
-# ecommerce-service 组件镜像：只安装本组件依赖闭包，只含本组件源码。
+# ecommerce-service 组件镜像：只安装本组件依赖闭包，只含本组件与共享库
+# shopagent 的源码（配置统一来自 shopagent.common.settings）。
 # 依赖闭包由 workspace 元数据导出：
 #   uv export --frozen --no-dev --no-emit-local --package ecommerce-service
 #
@@ -25,11 +26,13 @@ RUN --mount=type=cache,target=/root/.cache/uv \
  && UV_INDEX_URL="https://${PIP_MIRROR_HOST}/pypi/simple/" \
     uv pip install --python /app/.venv/bin/python -r /tmp/requirements.txt
 
-# 只复制本组件源码，editable 安装
+# 只复制本组件源码与所依赖 workspace 成员的源码，editable 安装
+COPY backend/packages/shopagent/shopagent packages/shopagent/shopagent
 COPY backend/ecommerce-service/ecommerce_service ecommerce-service/ecommerce_service
 RUN --mount=type=cache,target=/root/.cache/uv \
     UV_INDEX_URL="https://${PIP_MIRROR_HOST}/pypi/simple/" \
-    uv pip install --no-deps --python /app/.venv/bin/python -e ecommerce-service
+    uv pip install --no-deps --python /app/.venv/bin/python \
+      -e packages/shopagent -e ecommerce-service
 
 ENV PATH="/app/.venv/bin:$PATH"
 

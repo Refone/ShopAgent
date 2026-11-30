@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "ShopAgent ecommerce-service：电商演示服务"
 requires-python = ">=3.12"
 dependencies = [
+    "shopagent",
     "fastapi>=0.116.0",
     "psycopg[binary]>=3.2.9",
     "pydantic>=2.10",
@@ -12,6 +13,9 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.1.9",
     "uvicorn[standard]>=0.35.0",
 ]
+
+[tool.uv.sources]
+shopagent = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]

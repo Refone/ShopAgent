@@ -51,7 +51,7 @@ jobs:
 
     env:
       APP_NAME: customer-service
-      JWT_SECRET: ecommerce-secret
+      JWT_SECRET: shopagent-dev-jwt-secret-please-change-me
       JWT_ALGORITHM: HS256
       POSTGRES_HOST: 127.0.0.1
       POSTGRES_PORT: "5432"

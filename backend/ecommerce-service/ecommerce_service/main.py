@@ -14,11 +14,11 @@ from ecommerce_service.common.auth import (
     current_principal,
     require_roles,
 )
-from ecommerce_service.common.config import get_settings
 from ecommerce_service.database import Base, SessionLocal, engine, get_db
 from ecommerce_service.models import AfterSale, IdempotencyRecord, Order, Product, User
 from ecommerce_service.schemas import AddressUpdate, AfterSaleCreate, DemoLoginRequest, money
 from ecommerce_service.seed import seed_demo_data
+from shopagent.common.settings import get_settings
 
 ORDER_STATUS_LABELS = {
     "paid": "已支付",

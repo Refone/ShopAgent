@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import os
 import uuid
-import warnings
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -16,7 +15,6 @@ from pathlib import Path
 import httpx
 import jwt
 import pytest
-from jwt import InsecureKeyLengthWarning
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 
@@ -130,19 +128,16 @@ def chat_user(db_engine: Engine) -> Iterator[str]:
 @pytest.fixture
 def customer_token(settings: Settings, chat_user: str) -> str:
     now = datetime.now(UTC)
-    with warnings.catch_warnings():
-        # 开发环境 JWT_SECRET 较短，PyJWT 会告警；这里只需要签出测试令牌。
-        warnings.simplefilter("ignore", InsecureKeyLengthWarning)
-        return jwt.encode(
-            {
-                "user_id": chat_user,
-                "role": "user",
-                "iat": now,
-                "exp": now + timedelta(minutes=10),
-            },
-            settings.jwt_secret,
-            algorithm=settings.jwt_algorithm,
-        )
+    return jwt.encode(
+        {
+            "user_id": chat_user,
+            "role": "user",
+            "iat": now,
+            "exp": now + timedelta(minutes=10),
+        },
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
 
 
 @pytest.fixture
