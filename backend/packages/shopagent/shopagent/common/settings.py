@@ -130,6 +130,13 @@ class Settings(BaseSettings):
     redis_host: str = Field("127.0.0.1", description="Redis host.")
     redis_port: int = Field(6379, description="Redis port.")
 
+    # LLM
+    llm_model: str = Field("deepseek-flash", description="LLM model name.")
+    llm_api_key: str = Field("", description="LLM API key.")
+    llm_base_url: str = Field("https://api.deepseek.com", description="LLM base URL.")
+    llm_timeout_seconds: int = Field(30, description="LLM request timeout in seconds.")
+    llm_thinking_mode: bool = Field(False, description="LLM thinking mode enabled.")
+
     @property
     def resolved_log_dir(self) -> Path:
         """Log file output directory, falling back to var/logs/{app_name}."""
