@@ -27,6 +27,32 @@ class MessageType(StrEnum):
     OBJECT = "object"
 
 
+class MessageObjectType(StrEnum):
+    """Message object types.
+
+    Attributes:
+        ORDER: Order object.
+        PRODUCT: Product object.
+    """
+
+    ORDER = "order"
+    PRODUCT = "product"
+
+
+class MessageContentType(StrEnum):
+    """Message content types.
+
+    Attributes:
+        TEXT: Pure text message.
+        OBJECT: Structured message content, such as a product or order card.
+        AI_REPLY: AI reply message content.
+    """
+
+    TEXT = "text"
+    OBJECT = "object"
+    AI_REPLY = "ai_reply"
+
+
 class ConversationMode(StrEnum):
     """Conversation modes.
 

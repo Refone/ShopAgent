@@ -15,6 +15,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
+from shopagent.schemas.domain.message import MessageContent
 from shopagent.schemas.enums import (
     ConversationMode,
     HandoffStatus,
@@ -144,7 +145,7 @@ class Message(Base):
     message_type: Mapped[MessageType] = mapped_column(
         String(20), default=MessageType.TEXT
     )
-    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    content: Mapped[MessageContent] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )

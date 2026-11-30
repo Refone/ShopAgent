@@ -1,22 +1,15 @@
-from typing import Any
-
 from pydantic import BaseModel, Field
 
+from shopagent.schemas.domain.message import Choice, MessageData, PageAction
 from shopagent.schemas.enums import ReplyType
-
-
-class MessageContent(BaseModel):
-    role: str
-    type: str
-    content: dict[str, Any]
 
 
 class AgentRunRequest(BaseModel):
     conversation_id: int
     turn_id: int
     turn_revision: int
-    history: list[MessageContent]
-    messages: list[MessageContent] = Field(
+    history: list[MessageData]
+    messages: list[MessageData] = Field(
         min_length=1, description="User messages to process in this turn."
     )
 
@@ -30,7 +23,11 @@ class AgentRunResponse(BaseModel):
         default=None,
         description="Handoff summary, only set for REQUEST_HANDOFF replies.",
     )
-    page_action: str | None = Field(
+    page_action: PageAction | None = Field(
         default=None,
         description="Suggested page URL for a database write operation.",
+    )
+    choices: list[Choice] | None = Field(
+        default=None,
+        description="Clarify choices, only set for CLARIFY replies.",
     )

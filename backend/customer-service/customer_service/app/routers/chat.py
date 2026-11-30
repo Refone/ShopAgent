@@ -5,7 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from customer_service.app.dependencies import DBSessionDep
 from customer_service.app.services.chat import ChatService
 from shopagent.infra.auth import CurrentUser, require_roles
-from shopagent.schemas.api import ChatMessageRequest, ChatMessageResponse
+from shopagent.schemas.api.customer_service import (
+    ChatMessageRequest,
+    ChatMessageResponse,
+)
 
 router = APIRouter(
     prefix="/api/v1/chat",

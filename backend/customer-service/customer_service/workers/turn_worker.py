@@ -6,7 +6,7 @@
 import asyncio
 import os
 
-from shopagent.schemas.message_content import AiReplyContent
+from shopagent.schemas.domain.message import AiReplyContent, MessageData
 
 os.environ.setdefault("APP_NAME", "turn-worker")
 
@@ -19,10 +19,9 @@ from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
 from shopagent.infra.pgsql import AsyncSession, postgresql_session_factory
-from shopagent.schemas.ai import (
+from shopagent.schemas.api.ai_service import (
     AgentRunRequest,
     AgentRunResponse,
-    MessageContent,
 )
 from shopagent.schemas.enums import (
     MessageRole,
@@ -143,7 +142,7 @@ class TurnWorker(BaseWorker):
             turn_id=turn.id,
             turn_revision=turn.revision,
             messages=[
-                MessageContent(
+                MessageData(
                     role=message.role,
                     type=message.message_type,
                     content=message.content,
@@ -151,7 +150,7 @@ class TurnWorker(BaseWorker):
                 for message in current_turn_messages
             ],
             history=[
-                MessageContent(
+                MessageData(
                     role=history.role,
                     type=history.message_type,
                     content=history.content,

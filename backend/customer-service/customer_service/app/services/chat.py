@@ -7,6 +7,7 @@ from customer_service.app.services.handoff import HandoffService
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.infra.logger import LOG
+from shopagent.schemas.domain.message import TextContent
 from shopagent.schemas.enums import (
     ConversationMode,
     MessageRole,
@@ -14,7 +15,6 @@ from shopagent.schemas.enums import (
     RealtimeEventType,
     TurnStatus,
 )
-from shopagent.schemas.message_content import TextContent
 from shopagent.schemas.orm import (
     Conversation,
     ConversationTurn,
@@ -71,7 +71,7 @@ class ChatService:
         user_id: str,
         message_uuid: str,
         message_type: str,
-        message_content: str,
+        message_content: dict[str, Any],
     ) -> str:
         """
         Accept and process a message sent by the frontend.

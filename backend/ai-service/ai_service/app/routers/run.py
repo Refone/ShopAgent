@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from shopagent.infra.logger import LOG
-from shopagent.schemas.ai import AgentRunRequest, AgentRunResponse
+from shopagent.schemas.api.ai_service import AgentRunRequest, AgentRunResponse
 from shopagent.schemas.enums import ReplyType
 
 router = APIRouter(tags=["Ai Service 运行路由"])
