@@ -140,6 +140,13 @@ class Settings(BaseSettings):
     llm_timeout_seconds: int = Field(30, description="LLM request timeout in seconds.")
     llm_thinking_mode: bool = Field(False, description="LLM thinking mode enabled.")
 
+    history_message_limit: int = Field(
+        20, description="Maximum number of historical messages to retain."
+    )
+    history_character_budget: int = Field(
+        12000, description="Maximum number of characters for historical messages."
+    )
+
     @property
     def resolved_log_dir(self) -> Path:
         """Log file output directory, falling back to var/logs/{app_name}."""

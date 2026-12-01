@@ -31,5 +31,5 @@ async def start_run_endpoint(
         status="success",
         revision=payload.turn_revision,
         reply_type=ReplyType.ANSWER,
-        reply_text=agent_result["messages"][1]["content"],
+        reply_text=agent_result["messages"][-1]["content"],
     )
