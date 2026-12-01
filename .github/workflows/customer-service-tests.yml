@@ -26,7 +26,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_USER: customer_service
           POSTGRES_PASSWORD: customer_service
@@ -96,14 +96,15 @@ jobs:
           }
           trap cleanup EXIT
 
-          # 实时链路所需进程：customer-service（内置 turn / event worker）/ ai-service
+          # 实时链路所需进程：customer-service（内置 turn / event worker）/ AI stub
           .venv/bin/uvicorn customer_service.app.app:app \
             --host "$CUSTOMER_SERVICE_HOST" --port "$CUSTOMER_SERVICE_PORT" \
             > /tmp/customer-service.log 2>&1 &
           pids="$pids $!"
-          .venv/bin/uvicorn ai_service.app.app:app \
+          .venv/bin/uvicorn stub_ai_service:app \
+            --app-dir ../test/e2e \
             --host "$AI_SERVICE_HOST" --port "$AI_SERVICE_PORT" \
-            > /tmp/ai-service.log 2>&1 &
+            > /tmp/stub-ai-service.log 2>&1 &
           pids="$pids $!"
 
           ready=0
@@ -121,7 +122,7 @@ jobs:
           if [ "$ready" -ne 1 ]; then
             echo "services failed to start"
             cat /tmp/customer-service.log
-            cat /tmp/ai-service.log
+            cat /tmp/stub-ai-service.log
             exit 1
           fi
 
@@ -130,7 +131,7 @@ jobs:
       - name: Show service logs
         if: failure()
         run: |
-          for log in /tmp/customer-service.log /tmp/ai-service.log; do
+          for log in /tmp/customer-service.log /tmp/stub-ai-service.log; do
             echo "===== $log ====="
             tail -n 100 "$log" || true
           done

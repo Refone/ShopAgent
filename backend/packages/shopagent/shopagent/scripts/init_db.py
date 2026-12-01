@@ -2,9 +2,48 @@ import argparse
 import asyncio
 
 from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
 
+from shopagent.common.settings import get_settings
 from shopagent.infra.pgsql import CS_DB_ENGINE
 from shopagent.schemas.orm.customer_service import CSOrmBase
+
+
+async def ensure_databases() -> None:
+    """Create the service databases when they do not exist yet.
+
+    Database creation must run outside a transaction, so connect to the
+    maintenance ``postgres`` database with AUTOCOMMIT and create only the
+    missing databases.
+    """
+
+    settings = get_settings()
+    database_names = (
+        settings.customer_service_db,
+        settings.ai_service_db,
+        settings.ecommerce_service_db,
+    )
+
+    admin_url = make_url(settings.customer_database_url).set(database="postgres")
+    engine = create_async_engine(
+        admin_url,
+        isolation_level="AUTOCOMMIT",
+        poolclass=NullPool,
+    )
+    try:
+        async with engine.connect() as conn:
+            result = await conn.execute(text("SELECT datname FROM pg_database"))
+            existing = set(result.scalars())
+            for name in database_names:
+                if name in existing:
+                    continue
+                quoted_name = name.replace('"', '""')
+                print(f"正在创建数据库 {name}...")
+                await conn.execute(text(f'CREATE DATABASE "{quoted_name}"'))
+    finally:
+        await engine.dispose()
 
 
 async def reset_cs_database(create_only: bool = False) -> None:
@@ -57,6 +96,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     if args.create_only:
+        asyncio.run(ensure_databases())
         asyncio.run(reset_cs_database(create_only=True))
         asyncio.run(reset_ai_database(create_only=True))
         asyncio.run(reset_ecommerce_database(create_only=True))
@@ -67,6 +107,7 @@ if __name__ == "__main__":
     }:
         print("已取消数据库重置")
     else:
+        asyncio.run(ensure_databases())
         asyncio.run(reset_cs_database())
         print("customer_service 数据库重置完成")
         asyncio.run(reset_ai_database())
