@@ -11,7 +11,7 @@ from shopagent.schemas.api.customer_service import ReplyRequest
 from shopagent.schemas.enums import UserRole
 from shopagent.template.chat_template import HANDOFF_RESOLVED
 
-router = APIRouter(prefix="/api/v1", tags=["管理端路由接口"])
+router = APIRouter(prefix="/api/v1", tags=["工单路由接口"])
 
 
 @router.get("/handoffs", description="获取工单列表")

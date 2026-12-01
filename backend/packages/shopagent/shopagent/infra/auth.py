@@ -64,11 +64,18 @@ def get_current_user(
 def decode_access_token(access_token: str) -> CurrentUser:
     settings = get_settings()
 
-    payload = jwt.decode(
-        access_token,
-        key=settings.jwt_secret,
-        algorithms=[settings.jwt_algorithm],
-    )
+    try:
+        payload = jwt.decode(
+            access_token,
+            key=settings.jwt_secret,
+            algorithms=[settings.jwt_algorithm],
+        )
+    except jwt.exceptions.PyJWTError as exc:
+        # 签名错误、过期、算法不符统一转 401，避免冒泡成 500 丢掉 CORS 响应头
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="认证失败, token 无效或已过期",
+        ) from exc
 
     return CurrentUser.model_validate(payload)
 

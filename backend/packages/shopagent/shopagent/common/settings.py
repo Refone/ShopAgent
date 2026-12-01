@@ -16,25 +16,18 @@ LogLevel = Annotated[
 ]
 
 
-def _frontend_origins(host: str, port: int) -> list[str]:
-    """Derive browser origins from a frontend bind address.
-
-    Local binds also include localhost.
+def _expand_aliases(host: str, port: int) -> list[str]:
+    """补充别名
+    比如:
+        输入: (127.0.0.1, 8000)
+        输出: ["http://127.0.0.1:8000", "http://localhost:8000"]
     """
-
-    hosts = {host}
-    if host in {"127.0.0.1", "localhost"}:
+    if host in {"127.0.0.1", "localhost"} or host in {"", "0.0.0.0", "::", "[::]"}:
         hosts = {"127.0.0.1", "localhost"}
-    elif host in {"", "0.0.0.0", "::", "[::]"}:
-        # 监听所有网卡时，浏览器通常仍通过本机回环地址访问
-        hosts = {"127.0.0.1", "localhost"}
+    else:
+        hosts = {host}
 
-    origins = []
-    for item in sorted(hosts):
-        if ":" in item and not item.startswith("["):
-            item = f"[{item}]"
-        origins.append(f"http://{item}:{port}")
-    return origins
+    return [f"http://{host}:{port}" for host in sorted(hosts)]
 
 
 class Settings(BaseSettings):
@@ -71,17 +64,18 @@ class Settings(BaseSettings):
         "HS256", description="JWT signing and verification algorithm."
     )
 
-    # FastAPI
-    customer_service_host: str = Field("0.0.0.0", description="Service bind host.")
-    customer_service_port: int = Field(8000, description="Service bind port.")
+    ecommerce_service_host: str = Field("127.0.0.1", description="Service host.")
+    ecommerce_service_port: int = Field(8001, description="Service port.")
+    customer_service_host: str = Field("127.0.0.1", description="Service host.")
+    customer_service_port: int = Field(8000, description="Service port.")
+    ai_service_host: str = Field("127.0.0.1", description="AI service host.")
+    ai_service_port: int = Field(8002, description="AI service port.")
 
     # Frontend (CORS allowlist is derived from the following addresses)
-    user_frontend_host: str = Field("127.0.0.1", description="User frontend bind host.")
-    user_frontend_port: int = Field(18100, description="User frontend bind port.")
-    admin_frontend_host: str = Field(
-        "127.0.0.1", description="Admin frontend bind host."
-    )
-    admin_frontend_port: int = Field(18101, description="Admin frontend bind port.")
+    user_frontend_host: str = Field("127.0.0.1", description="User frontend host.")
+    user_frontend_port: int = Field(18100, description="User frontend port.")
+    admin_frontend_host: str = Field("127.0.0.1", description="Admin frontend host.")
+    admin_frontend_port: int = Field(18101, description="Admin frontend port.")
 
     # Conversation Settings
     conversation_idle_timeout_seconds: int = Field(
@@ -124,10 +118,6 @@ class Settings(BaseSettings):
     ai_timeout_seconds: int = Field(
         30, description="Timeout for requests to the AI service, in seconds."
     )
-    # AI Service
-    # 既是 ai-service 自身的绑定地址，也是 customer-service 调用它的地址
-    ai_service_host: str = Field("127.0.0.1", description="AI service host.")
-    ai_service_port: int = Field(18002, description="AI service port.")
 
     # Redis
     redis_host: str = Field("127.0.0.1", description="Redis host.")
@@ -162,19 +152,11 @@ class Settings(BaseSettings):
 
     @computed_field(description="Frontend origins allowed by CORS.")
     @property
-    def cors_origins(self) -> list[str]:
-        return list(
-            dict.fromkeys(
-                [
-                    *_frontend_origins(
-                        self.user_frontend_host, self.user_frontend_port
-                    ),
-                    *_frontend_origins(
-                        self.admin_frontend_host, self.admin_frontend_port
-                    ),
-                ]
-            )
-        )
+    def frontend_origins(self) -> list[str]:
+        return [
+            *_expand_aliases(self.user_frontend_host, self.user_frontend_port),
+            *_expand_aliases(self.admin_frontend_host, self.admin_frontend_port),
+        ]
 
     def _postgres_url(self, database: str) -> str:
         """Build a PostgreSQL connection URL for the given database name."""
@@ -206,6 +188,16 @@ class Settings(BaseSettings):
     def ai_database_url(self) -> str:
         return self._postgres_url(self.ai_service_db)
 
+    @computed_field(description="Customer service URL.")
+    @property
+    def customer_service_url(self) -> str:
+        return f"http://{self.customer_service_host}:{self.customer_service_port}"
+
+    @computed_field(description="Ecommerce service URL.")
+    @property
+    def ecommerce_service_url(self) -> str:
+        return f"http://{self.ecommerce_service_host}:{self.ecommerce_service_port}"
+
     @computed_field(description="AI service URL.")
     @property
     def ai_service_url(self) -> str:
@@ -223,3 +215,4 @@ if __name__ == "__main__":
     print(settings.customer_database_url)
     print(settings.ai_service_url)
     print(settings.resolved_log_dir)
+    print(settings.frontend_origins)

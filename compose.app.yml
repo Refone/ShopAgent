@@ -82,6 +82,8 @@ services:
       - "${AI_SERVICE_PORT:-18002}:8002"
     environment:
       APP_NAME: ai-service
+      JWT_SECRET: ${JWT_SECRET:-shopagent-dev-jwt-secret-please-change-me}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       POSTGRES_HOST: ecommerce-postgres
       POSTGRES_PORT: "5432"
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
