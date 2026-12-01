@@ -35,6 +35,14 @@ from shopagent.schemas.orm.customer_service import (
 )
 
 
+class NoTurnAvailable(Exception):
+    """Exception raised when no turn is available to claim."""
+
+
+class TurnClaimError(Exception):
+    """Exception raised when claiming a turn fails."""
+
+
 class TurnWorker(BaseWorker):
     """Claim conversation turns and dispatch them to the AI service."""
 
@@ -60,34 +68,63 @@ class TurnWorker(BaseWorker):
         """
 
         async with self._session_factory() as session:
-            # Try to claim a pending conversation turn.
+            # 获取一个等待 pick 被 ai 回应的 turn.
             turn = await self._claim_turn(session)
 
-            if turn is None:
+            try:
+                if turn is None:
+                    raise NoTurnAvailable("No turn available to claim.")
+                LOG.info(f"Claimed turn: {turn}")
+
+                conversation = await session.get(
+                    Conversation,
+                    turn.conversation_id,
+                    with_for_update=True,
+                )
+
+                if conversation is None:
+                    raise TurnClaimError(f"Conversation not found for turn: {turn.id}")
+
+                # Build the payload required by the AI service.
+                payload = await self._build_ai_request_payload(
+                    session,
+                    turn,
+                    conversation,
+                )
+                LOG.info(f"Built AI request payload for turn: {turn.id}")
+
+                # 标记 turn 为 RUNNING 状态, 防止被重复领取.
+                turn.status = TurnStatus.RUNNING
+
+                # 释放 Turn 的行锁，在等待 AI Service 处理时不阻塞其他事务。
+                # 如果出现插话等情况，由 _handle_ai_result 处理
+                await session.commit()
+
+                # Call the AI service and let it decide how to handle the user request.
+                ai_result = await self._send_to_ai_service(payload)
+                LOG.info(f"Received AI result for turn: {turn.id}")
+
+                # Handle the AI response; the turn is passed in to detect interjections.
+                await self._handle_ai_result(session, turn, ai_result)
+                LOG.info(f"Handled AI result for turn: {turn.id}")
+
+                # Commit the turn status change.
+                await session.commit()
+
+                return True
+
+            except NoTurnAvailable:
+                await session.rollback()
                 return False
 
-            LOG.info(f"Claimed turn: {turn}")
+            except TurnClaimError as e:
+                LOG.error(e)
+                await session.rollback()
+                return False
 
-            # Build the payload required by the AI service.
-            payload = await self._build_ai_request_payload(session, turn)
-
-            # Mark the turn RUNNING to prevent duplicate claims by other workers.
-            turn.status = TurnStatus.RUNNING
-
-            # 释放 Turn 的行锁，在等待 AI Service 处理时不阻塞其他事务,
-            # 如果出现插话等情况，由 _handle_ai_result 处理
-            await session.commit()
-
-            # Call the AI service and let it decide how to handle the user request.
-            ai_result = await self._send_to_ai_service(payload)
-
-            # Handle the AI response; the turn is passed in to detect interjections.
-            await self._handle_ai_result(session, turn, ai_result)
-
-            # Commit the turn status change.
-            await session.commit()
-
-            return True
+            except Exception:
+                await session.rollback()
+                raise
 
     async def _claim_turn(self, session: AsyncSession) -> ConversationTurn | None:
         """Claim one turn in COLLECTING state.
@@ -107,11 +144,12 @@ class TurnWorker(BaseWorker):
         return db_result.scalar_one_or_none()
 
     async def _build_ai_request_payload(
-        self, session: AsyncSession, turn: ConversationTurn
+        self,
+        session: AsyncSession,
+        turn: ConversationTurn,
+        conversation: Conversation,
     ) -> AgentRunRequest:
         """Build the AI service request payload from a turn."""
-
-        conversation_id = turn.conversation_id
 
         result = await session.execute(
             select(Message)
@@ -133,7 +171,7 @@ class TurnWorker(BaseWorker):
         result = await session.execute(
             select(Message)
             .where(
-                Message.conversation_id == conversation_id,
+                Message.conversation_id == conversation.id,
                 Message.id < first_message_id,
             )
             .order_by(Message.id.desc())
@@ -142,7 +180,8 @@ class TurnWorker(BaseWorker):
         history_messages = list(reversed(result.scalars().all()))
 
         return AgentRunRequest(
-            conversation_id=conversation_id,
+            user_id=conversation.user_id,
+            conversation_id=conversation.id,
             turn_id=turn.id,
             turn_revision=turn.revision,
             messages=[
@@ -166,12 +205,8 @@ class TurnWorker(BaseWorker):
     async def _send_to_ai_service(
         self, payload: AgentRunRequest
     ) -> AgentRunResponse | None:
-        """Send a claimed turn to the AI service and return its response.
+        """将打包好的会话信息(payload)发送给 AI 服务，并返回其响应。"""
 
-        Returns:
-            Parsed AgentRunResponse on success, or None when the call itself
-            failed (network error, non-2xx status, or unparseable body).
-        """
         LOG.info(f"Send AI Service request with payload: {payload}")
 
         try:

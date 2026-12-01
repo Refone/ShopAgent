@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "ShopAgent ai-service：AI 运行路由（当前为桩实现）"
 requires-python = ">=3.12"
 dependencies = [
-    "shopagent",
+    "shopagent[infra]",
     "fastapi>=0.116.0",
     "uvicorn[standard]>=0.35.0",
     "langchain>=1.5.2",

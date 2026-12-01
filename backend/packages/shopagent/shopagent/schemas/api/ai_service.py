@@ -5,6 +5,7 @@ from shopagent.schemas.enums import ReplyType
 
 
 class AgentRunRequest(BaseModel):
+    user_id: str
     conversation_id: int
     turn_id: int
     turn_revision: int

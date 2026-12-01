@@ -28,19 +28,11 @@ class CurrentUser(BaseModel):
     role: UserRole = Field(default=UserRole.USER, title="User role")
 
 
-def authorized_user(
+def ensure_user_role(
     roles: tuple[str, ...],
     authorization: Annotated[str | None, Header()] = None,
 ) -> CurrentUser:
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="认证失败, 无用户信息",
-        )
-
-    access_token = authorization[len("Bearer ") :]
-
-    current_user = decode_access_token(access_token)
+    current_user = get_current_user(authorization)
 
     if current_user.role not in roles:
         raise HTTPException(
@@ -56,7 +48,17 @@ def get_current_user(
 ) -> CurrentUser:
     """Authenticate any authenticated user regardless of role."""
 
-    return authorized_user(tuple(UserRole), authorization)
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="认证失败, 无用户信息",
+        )
+
+    access_token = authorization[len("Bearer ") :]
+
+    current_user = decode_access_token(access_token)
+
+    return current_user
 
 
 def decode_access_token(access_token: str) -> CurrentUser:
@@ -128,4 +130,4 @@ async def authorized_websocket_user(
 
 
 def require_roles(*roles: str):
-    return partial(authorized_user, roles)
+    return partial(ensure_user_role, roles)
