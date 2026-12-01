@@ -1,5 +1,5 @@
-# customer-service 组件镜像：web 应用 + 外挂 workers（turn / event）共用一个镜像，
-# turn-worker / event-worker 容器由 compose 以 command 覆盖方式从本镜像启动。
+# customer-service 组件镜像：web 应用，内置 turn / event worker 随 FastAPI
+# lifespan 在进程内启动。
 # 只安装本组件依赖闭包，只含本组件与共享库 shopagent 的源码。
 #
 # 构建上下文必须是仓库根目录：
@@ -35,6 +35,5 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 ENV PATH="/app/.venv/bin:$PATH"
 
-# 启动命令由 compose 的 command 覆盖（web / turn-worker / event-worker）；
-# 此处仅作独立运行时的默认值
+# 启动 web 应用；turn / event worker 由 FastAPI lifespan 在进程内启动
 CMD ["uvicorn", "customer_service.app.app:app", "--host", "0.0.0.0", "--port", "8000"]

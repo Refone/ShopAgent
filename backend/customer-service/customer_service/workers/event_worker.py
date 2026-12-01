@@ -1,19 +1,12 @@
-"""Event Worker 独立进程：轮询 RealtimeEvent 并分发实时通知。"""
+"""Event Worker：轮询 RealtimeEvent 并分发实时通知，随 web 进程运行。"""
 
-import asyncio
 import json
-import os
-
-import sqlalchemy
-
-# 必须在导入 shopagent.infra.logger 之前设置 APP_NAME。
-os.environ.setdefault("APP_NAME", "event-worker")
 
 import redis
+import sqlalchemy
 from sqlalchemy import select
 
 from customer_service.workers.base import BaseWorker
-from shopagent.common.settings import get_settings
 from shopagent.common.utils import get_utcnow
 from shopagent.infra.logger import LOG
 from shopagent.infra.pgsql import AsyncSession, cs_db_session_factory
@@ -42,10 +35,7 @@ class EventWorker(BaseWorker):
     """自动扫描 RealtimeEvent 并分发实时通知。"""
 
     def __init__(self):
-        super().__init__()
-        self._settings = get_settings()
         self._session_factory = cs_db_session_factory
-        self._interval_ms = self._settings.turn_worker_pull_interval_ms
 
     async def tick(self) -> bool:
         # 每次处理一条未发布事件并推送到 Redis。
@@ -93,12 +83,3 @@ class EventWorker(BaseWorker):
                 await session.rollback()
 
             return False
-
-
-def main() -> None:
-    """Worker process entry point."""
-    asyncio.run(EventWorker().run(2000))
-
-
-if __name__ == "__main__":
-    main()

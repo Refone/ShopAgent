@@ -65,6 +65,7 @@ jobs:
       AI_SERVICE_HOST: 127.0.0.1
       AI_SERVICE_PORT: "18002"
       TURN_WORKER_PULL_INTERVAL_MS: "500"
+      EVENT_WORKER_PULL_INTERVAL_MS: "500"
 
     steps:
       - name: Checkout
@@ -78,7 +79,7 @@ jobs:
           cache-dependency-glob: "uv.lock"
 
       - name: Install dependencies
-        # backend 是 uv workspace（各服务 / workers / 公共库为独立成员包）
+        # backend 是 uv workspace（各服务 / 公共库为独立成员包）
         run: uv sync --frozen --dev
 
       - name: Create database tables
@@ -95,7 +96,7 @@ jobs:
           }
           trap cleanup EXIT
 
-          # 实时链路所需的全部进程：customer-service / ai-service / turn-worker / event-worker
+          # 实时链路所需进程：customer-service（内置 turn / event worker）/ ai-service
           .venv/bin/uvicorn customer_service.app.app:app \
             --host "$CUSTOMER_SERVICE_HOST" --port "$CUSTOMER_SERVICE_PORT" \
             > /tmp/customer-service.log 2>&1 &
@@ -103,12 +104,6 @@ jobs:
           .venv/bin/uvicorn ai_service.app.app:app \
             --host "$AI_SERVICE_HOST" --port "$AI_SERVICE_PORT" \
             > /tmp/ai-service.log 2>&1 &
-          pids="$pids $!"
-          APP_NAME=turn-worker .venv/bin/python -m customer_service.workers.turn_worker \
-            > /tmp/turn-worker.log 2>&1 &
-          pids="$pids $!"
-          APP_NAME=event-worker .venv/bin/python -m customer_service.workers.event_worker \
-            > /tmp/event-worker.log 2>&1 &
           pids="$pids $!"
 
           ready=0
@@ -135,7 +130,7 @@ jobs:
       - name: Show service logs
         if: failure()
         run: |
-          for log in /tmp/customer-service.log /tmp/ai-service.log /tmp/turn-worker.log /tmp/event-worker.log; do
+          for log in /tmp/customer-service.log /tmp/ai-service.log; do
             echo "===== $log ====="
             tail -n 100 "$log" || true
           done

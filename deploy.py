@@ -56,12 +56,11 @@ RUN_DIR = ROOT / "var" / "run"
 TMP_DIR = ROOT / "var" / "tmp"
 DEPLOY_LOG_DIR = ROOT / "var" / "logs" / "deploy"
 
-ALL_COMPONENTS = ("ecommerce", "customer", "ai", "workers", "frontend")
+ALL_COMPONENTS = ("ecommerce", "customer", "ai", "frontend")
 COMPONENT_ALIASES = {
     "ecommerce-service": "ecommerce",
     "customer-service": "customer",
     "ai-service": "ai",
-    "worker": "workers",
     "frontends": "frontend",
 }
 
@@ -516,7 +515,7 @@ def _app_compose(
     check: bool = True,
     announce: bool = True,
 ) -> subprocess.CompletedProcess[str]:
-    """Run docker compose against compose.app.yml（customer / ai / workers）。"""
+    """Run docker compose against compose.app.yml（customer / ai）。"""
     return _run(
         [
             "docker",
@@ -739,7 +738,7 @@ def _process_home(name: str) -> tuple[Path, str, int, tuple[str, ...]] | None:
     """Return the working directory, bind address, and command-line marker.
 
     The marker is used to claim the background process.
-    customer / ai / workers 由 Docker 管理，这里只处理 vite preview。
+    customer / ai 由 Docker 管理，这里只处理 vite preview。
     """
 
     for frontend in _FRONTENDS:
@@ -1104,17 +1103,6 @@ def build_ai_service() -> bool:
     return True
 
 
-def build_workers() -> bool:
-    """Build the workers（外挂于 customer-service 镜像，随其一起构建）。"""
-
-    _prepare()
-    _section("构建 workers（customer-service 镜像）")
-    _build_base_image()
-    _build_component_image("customer-service")
-    _ok("workers（customer-service 镜像）构建完成")
-    return True
-
-
 def _vite_binary(directory: Path) -> Path | None:
     bin_dir = directory / "node_modules" / ".bin"
     for name in ("vite", "vite.cmd"):
@@ -1160,7 +1148,6 @@ def build_all_services() -> bool:
     build_ecommerce_service()
     build_customer_service()
     build_ai_service()
-    build_workers()
     build_frontend()
     return True
 
@@ -1284,7 +1271,7 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     ecommerce_was_running = _compose_service_running("app")
     app_was_running = {
         service: _app_compose_service_running(service)
-        for service in ("ai-service", "customer-service", "turn-worker", "event-worker")
+        for service in ("ai-service", "customer-service")
     }
     # 停止 app 侧全部容器，避免重建数据卷期间持续写库
     _app_compose("stop", check=False)
@@ -1343,9 +1330,6 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     if app_was_running["customer-service"]:
         _info("恢复重置前正在运行的 customer-service ...")
         deploy_customer_service()
-    if app_was_running["turn-worker"] or app_was_running["event-worker"]:
-        _info("恢复重置前正在运行的 workers ...")
-        deploy_workers()
     return True
 
 
@@ -1414,19 +1398,6 @@ def _show_app_compose_logs(service: str, lines: int = 60) -> None:
         _emit(output)
 
 
-def _wait_app_container_running(service: str, timeout: float = 60.0) -> None:
-    """Wait for an app-compose container to enter the running state."""
-    _info(f"等待容器 {service} 运行 ...")
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        _check_cancel()
-        if _app_compose_service_running(service):
-            return
-        time.sleep(1.0)
-    _show_app_compose_logs(service)
-    raise DeployError(f"容器 {service} 在 {timeout:.0f} 秒内未进入运行状态。")
-
-
 def deploy_customer_service() -> bool:
     """Deploy the customer service container."""
 
@@ -1438,7 +1409,9 @@ def deploy_customer_service() -> bool:
     port = env_int("CUSTOMER_SERVICE_PORT", 18000)
 
     _section("部署 customer-service")
-    _app_compose("up", "-d", "customer-service")
+    # --remove-orphans 清理旧版本遗留的 turn-worker / event-worker 容器，
+    # 避免它们与进程内 worker 重复消费
+    _app_compose("up", "-d", "--remove-orphans", "customer-service")
     try:
         _wait_http(
             "customer-service",
@@ -1463,7 +1436,8 @@ def deploy_ai_service() -> bool:
     port = env_int("AI_SERVICE_PORT", 18002)
 
     _section("部署 ai-service")
-    _app_compose("up", "-d", "ai-service")
+    # --remove-orphans 同步清理旧版本遗留的 worker 容器
+    _app_compose("up", "-d", "--remove-orphans", "ai-service")
     try:
         _wait_http("ai-service", _http_url(host, port, "/health"), timeout=90.0)
     except DeployError:
@@ -1472,18 +1446,6 @@ def deploy_ai_service() -> bool:
 
     _ok(f"ai-service：{_display_url(host, port)}")
     _ok(f"接口文档：{_display_url(host, port, '/docs')}")
-    return True
-
-
-def deploy_workers() -> bool:
-    """Deploy the worker containers."""
-
-    _prepare()
-    _section("部署 workers")
-    _app_compose("up", "-d", "turn-worker", "event-worker")
-    for service in ("turn-worker", "event-worker"):
-        _wait_app_container_running(service, timeout=60.0)
-        _ok(f"{service} 已运行")
     return True
 
 
@@ -1558,10 +1520,9 @@ def deploy_all_services(rebuild: bool = True) -> bool:
     ensure_environment()
     _section("开始部署全部服务")
     deploy_ecommerce_service(rebuild=rebuild)
-    # turn-worker 依赖 ai-service，先部署 ai-service
+    # customer-service 进程内置 workers，需要先部署其依赖的 ai-service
     deploy_ai_service()
     deploy_customer_service()
-    deploy_workers()
     deploy_frontend()
     check_status()
     return True
@@ -1579,7 +1540,7 @@ def undeploy_all_services(remove_volumes: bool = False) -> bool:
     if shutil.which("docker") is not None:
         app_result = _app_compose("down", "--remove-orphans", check=False)
         if app_result.returncode == 0:
-            _ok("customer / ai / workers 容器已停止")
+            _ok("customer / ai 容器已停止")
         else:
             _warn("compose.app.yml down 执行失败，请检查 Docker 状态。")
 
@@ -1701,18 +1662,6 @@ def check_status() -> bool:
         ai_detail = f"{ai_url}（未运行）"
     _status_line("ai-service", ai_up, ai_detail)
 
-    worker_status: list[bool] = []
-    for name in ("shopagent-turn-worker", "shopagent-event-worker"):
-        state = docker.containers.get(name)
-        worker_status.append(state == "running")
-        if state == "running":
-            detail = "容器运行中"
-        elif state is not None:
-            detail = f"容器已停止（{state}）"
-        else:
-            detail = "未部署"
-        _status_line(name.removeprefix("shopagent-"), state == "running", detail)
-
     frontend_status: list[bool] = []
     for frontend in _FRONTENDS:
         host = _frontend_host(frontend)
@@ -1731,7 +1680,7 @@ def check_status() -> bool:
 
     print()
     print(f"  日志目录：{_rel(DEPLOY_LOG_DIR)}")
-    return all([ecommerce_up, customer_up, ai_up, *worker_status, *frontend_status])
+    return all([ecommerce_up, customer_up, ai_up, *frontend_status])
 
 
 # ---------------------------------------------------------------------------
@@ -1782,8 +1731,6 @@ def _build_selected(values: Sequence[str]) -> bool:
             build_customer_service()
         elif component == "ai":
             build_ai_service()
-        elif component == "workers":
-            build_workers()
         elif component == "frontend":
             build_frontend()
     return True
@@ -1802,8 +1749,6 @@ def _deploy_selected(values: Sequence[str], rebuild: bool = True) -> bool:
             deploy_customer_service()
         elif component == "ai":
             deploy_ai_service()
-        elif component == "workers":
-            deploy_workers()
         elif component == "frontend":
             deploy_frontend()
     check_status()
@@ -1841,8 +1786,6 @@ _SPECS = (
         "customer-service",
     ),
     _Spec("ai", "ai-service", "ai-service", "ai", "ai-service"),
-    _Spec("turn-worker", "turn-worker", "turn-worker", "worker", "turn-worker"),
-    _Spec("event-worker", "event-worker", "event-worker", "worker", "event-worker"),
     _Spec(
         "user-frontend",
         "frontend-user",
@@ -1871,8 +1814,6 @@ _DEPLOY_ORDER = (
     "ecommerce",
     "ai",
     "customer",
-    "turn-worker",
-    "event-worker",
     "user-frontend",
     "admin-frontend",
 )
@@ -1907,8 +1848,6 @@ _COMPOSE_DEFAULTS = {
         "shopagent-customer-service",
     ),
     "ai-service": ("shopagent/ai-service:latest", "shopagent-ai-service"),
-    "turn-worker": ("shopagent/customer-service:latest", "shopagent-turn-worker"),
-    "event-worker": ("shopagent/customer-service:latest", "shopagent-event-worker"),
 }
 _COMPOSE_META: dict[str, tuple[str, str]] | None = None
 
@@ -1994,7 +1933,7 @@ def _row_url(spec: _Spec, host: str, port: int) -> str:
 def _docker_text(spec: _Spec, meta: dict[str, tuple[str, str]]) -> str:
     if spec.kind == "ecommerce":
         return ", ".join(meta[service][0] for service in ("app", "postgres", "redis"))
-    if spec.kind in {"customer", "ai", "worker"}:
+    if spec.kind in {"customer", "ai"}:
         return meta[spec.service][0]
     if spec.kind == "infra":
         return meta[spec.service][0]
@@ -2022,7 +1961,7 @@ def _built_locally(spec: _Spec) -> bool:
 
 
 def _row_built(spec: _Spec) -> bool:
-    if spec.kind in {"ecommerce", "infra", "customer", "ai", "worker"}:
+    if spec.kind in {"ecommerce", "infra", "customer", "ai"}:
         _require_docker()
         return _image_exists(_compose_meta()[spec.service][0])
     return _built_locally(spec)
@@ -2089,8 +2028,6 @@ def _build_row(spec: _Spec) -> None:
         build_customer_service()
     elif spec.kind == "ai":
         build_ai_service()
-    elif spec.kind == "worker":
-        build_workers()
     elif spec.frontend is not None:
         _prepare()
         _require_command("node", "请安装 Node.js 18 或更高版本。")
@@ -2115,7 +2052,7 @@ def _deploy_row(spec: _Spec, force_build: bool) -> None:
             build_ecommerce_service()
             _set_phase("Deploying")
         deploy_ecommerce_service(rebuild=False)
-    elif spec.kind in {"customer", "ai", "worker"}:
+    elif spec.kind in {"customer", "ai"}:
         _prepare()
         if force_build or not _row_built(spec):
             _set_phase("Building")
@@ -2123,13 +2060,8 @@ def _deploy_row(spec: _Spec, force_build: bool) -> None:
             _set_phase("Deploying")
         if spec.kind == "customer":
             deploy_customer_service()
-        elif spec.kind == "ai":
-            deploy_ai_service()
         else:
-            _section(f"部署 {spec.name}")
-            _app_compose("up", "-d", spec.service)
-            _wait_app_container_running(spec.service)
-            _ok(f"{spec.name} 已运行")
+            deploy_ai_service()
     elif spec.frontend is not None:
         _prepare()
         if force_build or not _row_built(spec):
@@ -2173,7 +2105,7 @@ def _stop_row(spec: _Spec) -> None:
     if process is not None:
         if not _stop_process(*process):
             _info(f"{process[0]} 未在运行")
-    elif spec.kind in {"customer", "ai", "worker"}:
+    elif spec.kind in {"customer", "ai"}:
         _prepare()
         _require_docker()
         _app_compose("rm", "-sf", spec.service)
@@ -2255,20 +2187,6 @@ def _docker_info() -> _DockerInfo:
 def _probe_row(
     spec: _Spec, docker: _DockerInfo, meta: dict[str, tuple[str, str]]
 ) -> _RowInfo:
-    if spec.kind == "worker":
-        image, container = meta[spec.service]
-        info = _RowInfo(url=container)
-        state = docker.containers.get(container)
-        if state == "running":
-            info.state = "online"
-        elif state is not None:
-            info.state = "failed"
-        elif image in docker.images:
-            info.state = "ready"
-        else:
-            info.state = "missing"
-        return info
-
     host, port = _endpoint(spec)
     info = _RowInfo(url=_row_url(spec, host, port), port=port)
     info.listening = _tcp_ok(host, port)
@@ -4167,7 +4085,7 @@ def _build_parser() -> argparse.ArgumentParser:
         description="ShopAgent 一键式部署脚本",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
-            "服务名称：ecommerce、customer、ai、workers、frontend、all\n"
+            "服务名称：ecommerce、customer、ai、frontend、all\n"
             "不带参数运行进入 TUI 交互界面。"
         ),
     )

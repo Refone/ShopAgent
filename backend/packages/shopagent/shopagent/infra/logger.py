@@ -42,7 +42,7 @@ DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
 # 第三方库（如 httpcore/httpx）的日志仍冒泡到默认 WARNING 的 root，
 # 它们的 DEBUG/INFO 在 isEnabledFor 阶段就会被丢弃。
 # logger 名由 APP_NAME 环境变量决定（见 common/settings.py），
-# 使 customer-service / ai-service / workers 各进程拥有独立日志通道。
+# 使 customer-service / ai-service 各进程拥有独立日志通道。
 PROJECT_LOGGER_NAME = get_settings().app_name
 
 

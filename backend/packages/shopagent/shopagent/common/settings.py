@@ -99,6 +99,9 @@ class Settings(BaseSettings):
     turn_worker_pull_interval_ms: int = Field(
         2000, description="Polling interval for the turn worker."
     )
+    event_worker_pull_interval_ms: int = Field(
+        2000, description="Polling interval for the event worker."
+    )
 
     # Logging（按进程通用，配合 app_name 使用）
     log_dir: str = Field(
@@ -118,11 +121,11 @@ class Settings(BaseSettings):
         3, ge=1, description="Number of days to keep log files."
     )
 
-    # AI Service
-    # 既是 ai-service 自身的绑定地址，也是 customer-service / workers 调用它的地址
     ai_timeout_seconds: int = Field(
         30, description="Timeout for requests to the AI service, in seconds."
     )
+    # AI Service
+    # 既是 ai-service 自身的绑定地址，也是 customer-service 调用它的地址
     ai_service_host: str = Field("127.0.0.1", description="AI service host.")
     ai_service_port: int = Field(18002, description="AI service port.")
 

@@ -1,9 +1,8 @@
-# ShopAgent app 侧服务（customer-service / ai-service / 外挂 workers）
+# ShopAgent app 侧服务（customer-service / ai-service）
 #
-# 两个组件镜像：customer-service（web + turn/event worker 三个容器共用）
-# 与 ai-service（deploy.py 构建，Dockerfile 见 docker/<component>.Dockerfile，
-# 依赖共享基础镜像 shopagent/backend-base）。turn-worker / event-worker
-# 是 customer-service 的外挂进程，用 command 覆盖从同一镜像启动。
+# 两个组件镜像：customer-service（web 应用，内置 turn / event worker 随
+# FastAPI lifespan 启动）与 ai-service（deploy.py 构建，Dockerfile 见
+# docker/<component>.Dockerfile，依赖共享基础镜像 shopagent/backend-base）。
 # PostgreSQL / Redis 复用 docker/infra.compose.yml 的容器，
 # 通过 external 网络连接；因此需要先启动 infra 项目
 # （deploy.py 会自动处理）。
@@ -45,6 +44,9 @@ services:
       AI_SERVICE_HOST: ai-service
       AI_SERVICE_PORT: "8002"
       AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
+      # customer-service 进程内两个后台 worker 的轮询间隔（毫秒）
+      TURN_WORKER_PULL_INTERVAL_MS: ${TURN_WORKER_PULL_INTERVAL_MS:-2000}
+      EVENT_WORKER_PULL_INTERVAL_MS: ${EVENT_WORKER_PULL_INTERVAL_MS:-2000}
       USER_FRONTEND_HOST: ${USER_FRONTEND_HOST:-127.0.0.1}
       USER_FRONTEND_PORT: ${USER_FRONTEND_PORT:-18100}
       ADMIN_FRONTEND_HOST: ${ADMIN_FRONTEND_HOST:-127.0.0.1}
@@ -101,44 +103,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
-
-  turn-worker:
-    image: shopagent/customer-service:latest
-    pull_policy: never
-    container_name: shopagent-turn-worker
-    restart: unless-stopped
-    command: ["python", "-m", "customer_service.workers.turn_worker"]
-    environment:
-      APP_NAME: turn-worker
-      POSTGRES_HOST: ecommerce-postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
-      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
-      JWT_SECRET: ${JWT_SECRET:-shopagent-dev-jwt-secret-please-change-me}
-      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
-      REDIS_HOST: ecommerce-redis
-      REDIS_PORT: "6379"
-      AI_SERVICE_HOST: ai-service
-      AI_SERVICE_PORT: "8002"
-      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-30}
-      TURN_WORKER_PULL_INTERVAL_MS: ${TURN_WORKER_PULL_INTERVAL_MS:-2000}
-
-  event-worker:
-    image: shopagent/customer-service:latest
-    pull_policy: never
-    container_name: shopagent-event-worker
-    restart: unless-stopped
-    command: ["python", "-m", "customer_service.workers.event_worker"]
-    environment:
-      APP_NAME: event-worker
-      POSTGRES_HOST: ecommerce-postgres
-      POSTGRES_PORT: "5432"
-      POSTGRES_USER: ${POSTGRES_USER:-customer_service}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-customer_service}
-      CUSTOMER_SERVICE_DB: ${CUSTOMER_SERVICE_DB:-customer_service}
-      REDIS_HOST: ecommerce-redis
-      REDIS_PORT: "6379"
 
 networks:
   default:

@@ -1,14 +1,4 @@
-"""Turn Worker 独立进程：认领 COLLECTING 轮次并派发给 AI Service。"""
-
-# 必须在导入 shopagent.infra.logger 之前设置 APP_NAME，
-# logger 在 import 时即按 app_name 初始化（见 common/settings.py）。
-
-import asyncio
-import os
-
-from shopagent.schemas.domain.message import AiReplyContent, MessageData
-
-os.environ.setdefault("APP_NAME", "turn-worker")
+"""Turn Worker：认领 COLLECTING 轮次并派发给 AI Service，随 web 进程运行。"""
 
 import httpx
 from sqlalchemy import select
@@ -23,6 +13,7 @@ from shopagent.schemas.api.ai_service import (
     AgentRunRequest,
     AgentRunResponse,
 )
+from shopagent.schemas.domain.message import AiReplyContent, MessageData
 from shopagent.schemas.enums import (
     MessageRole,
     MessageType,
@@ -50,15 +41,8 @@ class TurnWorker(BaseWorker):
     """Maximum number of historical messages to look back."""
 
     def __init__(self):
-        super().__init__()
         self._settings = get_settings()
         self._session_factory = cs_db_session_factory
-        self._interval_ms = self._settings.turn_worker_pull_interval_ms
-
-    @property
-    def interval_ms(self) -> int:
-        """Poll interval between empty ticks."""
-        return self._interval_ms
 
     async def tick(self) -> bool:
         """Claim and process one conversation turn.
@@ -326,13 +310,3 @@ class TurnWorker(BaseWorker):
 
         realtime_service = RealtimeService(session)
         await realtime_service.notify_save_ai_reply(conversation, ai_message)
-
-
-def main() -> None:
-    """Worker process entry point."""
-    worker = TurnWorker()
-    asyncio.run(worker.run(worker.interval_ms))
-
-
-if __name__ == "__main__":
-    main()

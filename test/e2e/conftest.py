@@ -1,7 +1,7 @@
 """e2e 测试共享 fixtures：依赖已启动的 customer-service / PostgreSQL。
 
-跑 e2e 前需要整条链路已运行（customer-service / ai-service / turn-worker /
-event-worker / Redis / PostgreSQL），见本目录 README.md。
+跑 e2e 前需要整条链路已运行（customer-service（内置 turn / event worker）/
+ai-service / Redis / PostgreSQL），见本目录 README.md。
 """
 
 from __future__ import annotations
