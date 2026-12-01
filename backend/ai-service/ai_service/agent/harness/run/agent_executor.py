@@ -59,7 +59,8 @@ class AgentExecutor:
         )
 
         self._db.add(agent_trace)
-        await self._db.flush()
+        # 审计类记录及时入库，后面有长时 LLM 调用
+        await self._db.commit()
 
         # 创建 Context
         run_context = AgentRunContext(
@@ -99,6 +100,10 @@ class AgentExecutor:
             end_time = time.perf_counter()
             agent_trace.latency_ms = int((end_time - start_time) * 1000)
 
+            if agent_trace.status == AgentTraceStatus.RUNNING:
+                agent_trace.status = AgentTraceStatus.FAILED
+                agent_trace.result = {"text": "AI 执行超时或异常终止"}
+
             LOG.info(f"Agent run completed in {agent_trace.latency_ms} ms")
             await self._db.commit()
 
@@ -137,6 +142,8 @@ class AgentExecutor:
             input_tokens, output_tokens = summary_tokens(usage_callback)
             trace.input_tokens = input_tokens
             trace.output_tokens = output_tokens
+
+            await self._db.commit()
 
 
 def summary_tokens(usage_callback: UsageMetadataCallbackHandler) -> tuple[int, int]:

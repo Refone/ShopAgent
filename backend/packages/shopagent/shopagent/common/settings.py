@@ -137,6 +137,10 @@ class Settings(BaseSettings):
         12000, description="Maximum number of characters for historical messages."
     )
 
+    ecommerce_timeout_seconds: int = Field(
+        10, description="Timeout for requests to ecommerce-service, in seconds."
+    )
+
     @property
     def resolved_log_dir(self) -> Path:
         """Log file output directory, falling back to var/logs/{app_name}."""

@@ -222,16 +222,15 @@ class TurnWorker(BaseWorker):
         turn: ConversationTurn,
         ai_result: AgentRunResponse,
     ) -> None:
-        """Handle the AI service response.
-
-        Relock the turn to check whether the result is still valid. A user
-        interjection increments the revision, in which case the turn is moved
-        back to COLLECTING and processed again with the new messages.
-
-        AI Message reply persistence and Event notification happen concurrently.
-
-        db commit not in this method, it should be handled by the caller.
         """
+        处理 AI 服务返回结果
+        - 重新锁定轮次，检查结果是否仍然有效
+        - 用户插话导致 revision 变化时，将轮次退回 COLLECTING 并重新处理
+        - AI 回复持久化并通知事件
+
+        NOTE: 不要在本方法中提交数据库事务，应该由调用方处理。
+        """
+
         LOG.info(f"AI service returned result: {ai_result}")
 
         # 锁定轮次行，避免处理结果期间用户继续追加消息
@@ -240,6 +239,7 @@ class TurnWorker(BaseWorker):
             .where(
                 ConversationTurn.id == turn.id,
                 Conversation.id == turn.conversation_id,
+                ConversationTurn.conversation_id == Conversation.id,
             )
             .with_for_update(of=[ConversationTurn, Conversation])
         )
