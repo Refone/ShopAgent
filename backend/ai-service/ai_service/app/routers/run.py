@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from ai_service.agent.harness.run.executor import AgentExecutor
+from ai_service.agent.harness.run.agent_executor import AgentExecutor
 from ai_service.app.dependencies import DBSessionDep
 from shopagent.infra.logger import LOG
 from shopagent.schemas.api.ai_service import AgentRunRequest, AgentRunResponse

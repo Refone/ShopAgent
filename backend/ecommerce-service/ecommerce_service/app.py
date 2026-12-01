@@ -21,7 +21,8 @@ from shopagent.infra.pgsql import (
     ecommerce_sync_db_session_factory,
     get_ecommerce_sync_db_session,
 )
-from shopagent.schemas.enums import UserRole
+from shopagent.schemas.domain.agent import ToolResult
+from shopagent.schemas.enums import ToolResultCode, UserRole
 from shopagent.schemas.orm.ecommerce_service import (
     AfterSale,
     ECOrmBase,
@@ -88,18 +89,16 @@ def order_payload(order: Order) -> dict:
 
 def tool_result(
     success: bool,
-    code: str,
+    code: ToolResultCode,
     message: str,
     data: dict | list | None = None,
-    retryable: bool = False,
-):
-    return {
-        "success": success,
-        "code": code,
-        "message": message,
-        "data": data,
-        "retryable": retryable,
-    }
+) -> ToolResult:
+    return ToolResult(
+        success=success,
+        code=code,
+        message=message,
+        data=data,
+    )
 
 
 def cached_operation(
@@ -225,7 +224,10 @@ def search_products(
         )
     products = db.scalars(statement.order_by(Product.id).limit(20)).all()
     return tool_result(
-        True, "OK", f"找到 {len(products)} 个商品", [product_payload(p) for p in products]
+        True,
+        ToolResultCode.OK,
+        f"找到 {len(products)} 个商品",
+        [product_payload(p) for p in products],
     )
 
 
@@ -237,8 +239,17 @@ def get_product(
 ):
     product = db.get(Product, product_id)
     if not product:
-        return tool_result(False, "PRODUCT_NOT_FOUND", "商品不存在")
-    return tool_result(True, "OK", "商品查询成功", product_payload(product))
+        return tool_result(
+            False,
+            ToolResultCode.PRODUCT_NOT_FOUND,
+            "商品不存在",
+        )
+    return tool_result(
+        True,
+        ToolResultCode.OK,
+        "商品查询成功",
+        product_payload(product),
+    )
 
 
 @app.get("/api/v1/products/{product_id}/stock")
@@ -249,10 +260,10 @@ def get_product_stock(
 ):
     product = db.get(Product, product_id)
     if not product:
-        return tool_result(False, "PRODUCT_NOT_FOUND", "商品不存在")
+        return tool_result(False, ToolResultCode.PRODUCT_NOT_FOUND, "商品不存在")
     return tool_result(
         True,
-        "OK",
+        ToolResultCode.OK,
         "库存查询成功",
         {"product_id": product.id, "stock": product.stock, "status": product.status},
     )
@@ -267,7 +278,12 @@ def list_orders(
     if principal.role == "user":
         statement = statement.where(Order.user_id == principal.user_id)
     orders = db.scalars(statement.order_by(Order.created_at.desc())).unique().all()
-    return tool_result(True, "OK", f"找到 {len(orders)} 个订单", [order_payload(o) for o in orders])
+    return tool_result(
+        True,
+        ToolResultCode.OK,
+        f"找到 {len(orders)} 个订单",
+        [order_payload(o) for o in orders],
+    )
 
 
 @app.get("/api/v1/orders/{order_id}")
@@ -279,9 +295,13 @@ def get_order(
     try:
         order = owned_order(db, order_id, principal)
     except HTTPException as exc:
-        code = "ORDER_FORBIDDEN" if exc.status_code == 403 else "ORDER_NOT_FOUND"
+        code = (
+            ToolResultCode.ORDER_FORBIDDEN
+            if exc.status_code == 403
+            else ToolResultCode.ORDER_NOT_FOUND
+        )
         return tool_result(False, code, str(exc.detail))
-    return tool_result(True, "OK", "订单查询成功", order_payload(order))
+    return tool_result(True, ToolResultCode.OK, "订单查询成功", order_payload(order))
 
 
 @app.get("/api/v1/orders/{order_id}/logistics")
@@ -293,13 +313,13 @@ def get_logistics(
     try:
         order = owned_order(db, order_id, principal)
     except HTTPException as exc:
-        return tool_result(False, "ORDER_NOT_FOUND", str(exc.detail))
+        return tool_result(False, ToolResultCode.ORDER_NOT_FOUND, str(exc.detail))
     if not order.logistics:
-        return tool_result(False, "LOGISTICS_NOT_AVAILABLE", "订单尚未产生物流信息")
+        return tool_result(False, ToolResultCode.LOGISTICS_NOT_AVAILABLE, "订单尚未产生物流信息")
     item = order.logistics
     return tool_result(
         True,
-        "OK",
+        ToolResultCode.OK,
         "物流查询成功",
         {
             "order_id": order.id,
@@ -324,15 +344,17 @@ def cancel_order(
     try:
         order = owned_order(db, order_id, principal)
     except HTTPException as exc:
-        return tool_result(False, "ORDER_NOT_FOUND", str(exc.detail))
+        return tool_result(False, ToolResultCode.ORDER_NOT_FOUND, str(exc.detail))
     if order.status == "cancelled":
-        result = tool_result(True, "ALREADY_CANCELLED", "订单已经取消", order_payload(order))
+        result = tool_result(
+            True, ToolResultCode.ALREADY_CANCELLED, "订单已经取消", order_payload(order)
+        )
         return store_operation(db, idempotency_key, principal, "cancel_order", result)
     can_cancel, cancel_reason = cancellation_policy(order)
     if not can_cancel:
-        return tool_result(False, "ORDER_NOT_CANCELLABLE", cancel_reason)
+        return tool_result(False, ToolResultCode.ORDER_NOT_CANCELLABLE, cancel_reason)
     order.status = "cancelled"
-    result = tool_result(True, "OK", "订单取消成功", order_payload(order))
+    result = tool_result(True, ToolResultCode.OK, "订单取消成功", order_payload(order))
     return store_operation(db, idempotency_key, principal, "cancel_order", result)
 
 
@@ -349,11 +371,11 @@ def update_address(
     try:
         order = owned_order(db, order_id, principal)
     except HTTPException as exc:
-        return tool_result(False, "ORDER_NOT_FOUND", str(exc.detail))
+        return tool_result(False, ToolResultCode.ORDER_NOT_FOUND, str(exc.detail))
     if order.status not in {"paid", "pending_shipment"}:
-        return tool_result(False, "ADDRESS_NOT_EDITABLE", "订单当前状态不能修改地址")
+        return tool_result(False, ToolResultCode.ADDRESS_NOT_EDITABLE, "订单当前状态不能修改地址")
     order.address = request.address
-    result = tool_result(True, "OK", "收货地址修改成功", order_payload(order))
+    result = tool_result(True, ToolResultCode.OK, "收货地址修改成功", order_payload(order))
     return store_operation(db, idempotency_key, principal, "update_shipping_address", result)
 
 
@@ -370,9 +392,9 @@ def create_after_sale(
     try:
         order = owned_order(db, order_id, principal)
     except HTTPException as exc:
-        return tool_result(False, "ORDER_NOT_FOUND", str(exc.detail))
+        return tool_result(False, ToolResultCode.ORDER_NOT_FOUND, str(exc.detail))
     if order.status in {"cancelled", "refunded"}:
-        return tool_result(False, "AFTER_SALE_NOT_ALLOWED", "该订单不能发起售后")
+        return tool_result(False, ToolResultCode.AFTER_SALE_NOT_ALLOWED, "该订单不能发起售后")
     existing = db.scalar(
         select(AfterSale).where(
             AfterSale.order_id == order.id,
@@ -382,7 +404,7 @@ def create_after_sale(
     if existing:
         result = tool_result(
             True,
-            "ALREADY_EXISTS",
+            ToolResultCode.ALREADY_EXISTS,
             "该订单已有进行中的售后申请",
             {"after_sale_id": existing.id, "status": existing.status},
         )
@@ -397,7 +419,7 @@ def create_after_sale(
     db.add(record)
     result = tool_result(
         True,
-        "OK",
+        ToolResultCode.OK,
         "售后申请创建成功",
         {"after_sale_id": record.id, "status": record.status},
     )
@@ -418,7 +440,7 @@ def list_after_sales(
     records = db.scalars(statement.order_by(AfterSale.created_at.desc())).all()
     return tool_result(
         True,
-        "OK",
+        ToolResultCode.OK,
         f"找到 {len(records)} 条售后记录",
         [
             {
