@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
+from shopagent.schemas.base import ViewModel
 from shopagent.schemas.enums import MessageContentType, MessageObjectType, ReplyType
 from shopagent.schemas.view.user_page import LinkCard
 
@@ -106,7 +107,7 @@ class AiReplyContent(MessageContentBase):
     choices: list[Choice] | None = None
 
 
-class Choice(BaseModel):
+class Choice(ViewModel):
     """
     Choice message: Represents a selectable option in the AI reply.
 

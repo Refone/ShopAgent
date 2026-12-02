@@ -191,11 +191,12 @@ class AgentExecutor:
                     )
 
                     # 护栏校验，如果校验失败，会抛出 InvalidAgentOutputError
-                    await self._validator.validate_agent_output(
+                    # 额外副作用：如果出现 澄清类回答 (CLARIFY), 可能会补充 choice 字段
+                    validated_output = await self._validator.validate_agent_output(
                         trace.id, structured_output
                     )
 
-                    return structured_output
+                    return validated_output
 
                 except StructuredOutputError as e:
                     # 未通过结构化输出校验，提示模型修正输出

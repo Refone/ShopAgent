@@ -149,5 +149,4 @@ def build_result(
         **agent_result.model_dump(exclude={"page_action"}),
         revision=revision,
         page_action=_build_linkcard(agent_result.page_action),
-        # choices=_build_choices(agent_result.choices),
     )

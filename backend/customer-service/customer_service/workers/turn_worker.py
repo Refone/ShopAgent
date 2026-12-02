@@ -291,6 +291,7 @@ class TurnWorker(BaseWorker):
             text=ai_result.reply_text,
             summary=ai_result.handoff_summary,
             page_action=ai_result.page_action,
+            choices=ai_result.choices,
         )
 
         ai_message = Message(

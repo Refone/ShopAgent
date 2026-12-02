@@ -2,6 +2,7 @@ from pydantic import Field, model_validator
 
 from ai_service.agent.harness.rules.page_action import ActionCode
 from shopagent.schemas.base import LLMStructuredOutputModel
+from shopagent.schemas.domain.message import Choice
 from shopagent.schemas.enums import ReplyType
 
 
@@ -47,6 +48,13 @@ class AgentStructuredOutput(LLMStructuredOutputModel):
         description=(
             "仅当业务流程明确要求引导用户进入指定页面时提供。"
             "仅查询信息、解释规则或尚未满足操作条件时不提供。"
+        ),
+    )
+
+    choices: list[Choice] | None = Field(
+        default=None,
+        description=(
+            "仅当 reply_type 为 CLARIFY 时提供。用于向用户展示可供选择的澄清选项。"
         ),
     )
 
