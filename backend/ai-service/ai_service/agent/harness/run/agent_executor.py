@@ -11,7 +11,7 @@ from ai_service.agent.harness.run.context import AgentRunContext
 from ai_service.agent.harness.run.parser import build_messages
 from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
 from ai_service.agent.harness.validator.validator import (
-    ValidateAgentOutError,
+    InvalidAgentOutputError,
     Validator,
 )
 from shopagent.common.settings import get_settings
@@ -22,30 +22,32 @@ from shopagent.schemas.enums import UserRole
 from shopagent.schemas.orm.ai_service import AgentTrace, AgentTraceStatus
 
 
-class AgentOutputError(Exception):
+class MaxRetryExceededError(Exception):
     """Agent 耗尽最大重试次数，仍未生成有效输出"""
 
 
-def _build_correction_messages(error: Exception) -> list[BaseMessage]:
-    """把上一次的错误输出与纠错要求拼进上下文，让模型自我修正。"""
-    messages: list[BaseMessage] = []
-
-    # StructuredOutputError 自带模型原始输出，回灌给模型效果最好
-    ai_message = getattr(error, "ai_message", None)
-    if isinstance(ai_message, BaseMessage):
-        messages.append(ai_message)
-
-    messages.append(
-        HumanMessage(
-            content=(
-                "你上一次的输出可能存在格式、事实、决策等方面的错误，异常信息如下：\n"
-                f"{error}\n"
-                "请重新输出，不要附加解释。"
-            )
+def _structure_error_feedback(error_detail: str) -> BaseMessage:
+    return HumanMessage(
+        content=(
+            "你上一次的输出未通过结构化输出校验，具体错误如下：\n"
+            f"{error_detail}\n"
+            "请修正结果，重新输出。\n"
+            "只要结果，不要附加解释。"
         )
     )
 
-    return messages
+
+def _output_invalid_feedback(error_detail: str) -> BaseMessage:
+    """把上一次的无效输出与纠错要求拼进上下文，让模型自我修正。"""
+    return HumanMessage(
+        content=(
+            "你上一次的输出未通过护栏校验，不是用户该看到的合法回答。\n"
+            "具体错误如下：\n"
+            f"{error_detail}\n"
+            "请修正结果，重新输出。\n"
+            "只要结果，不要附加解释。"
+        )
+    )
 
 
 class AgentExecutor:
@@ -53,7 +55,7 @@ class AgentExecutor:
         self._settings = get_settings()
         self._db = db_session
         self._agent = agent
-        self._validator = Validator()
+        self._validator = Validator(db_session)
 
     async def start_run(
         self,
@@ -110,9 +112,20 @@ class AgentExecutor:
 
             return run_result
 
-        except RuntimeError as e:
-            LOG.exception("Agent execution failed")
+        except MaxRetryExceededError as e:
+            # 自我纠错, 超过最大重试次数
+            LOG.exception("Max retry exceeded")
+            agent_trace.status = AgentTraceStatus.FAILED
+            agent_trace.result = {"text": f"超最大重试次数: {e}"}
 
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="AI智能体执行出错, 自我纠错超最大重试次数",
+            )
+
+        except Exception as e:  # noqa
+            # 其他运行时错误, 审计录入
+            LOG.exception("Agent execution failed")
             agent_trace.status = AgentTraceStatus.FAILED
             agent_trace.result = {"text": f"AI 执行出错，原因:{e}"}
 
@@ -161,9 +174,10 @@ class AgentExecutor:
                         context=context,
                         config=config,
                     )
-                    output = state.get("structured_response")
 
-                    if output is None:
+                    # 按接口约定字段 structured_response 提取结构化输出字段
+                    structured_response_json = state.get("structured_response", None)
+                    if structured_response_json is None:
                         LOG.warning(
                             "Structured response is missing in the agent output"
                         )
@@ -171,18 +185,44 @@ class AgentExecutor:
                             "结构化输出内容中没有 structured_response 字段"
                         )
 
-                    return AgentStructuredOutput.model_validate(output)
+                    # pydantic 结构化校验
+                    structured_output = AgentStructuredOutput.model_validate(
+                        structured_response_json
+                    )
 
-                except (StructuredOutputError, ValidateAgentOutError) as e:
+                    # 护栏校验，如果校验失败，会抛出 InvalidAgentOutputError
+                    await self._validator.validate_agent_output(
+                        trace.id, structured_output
+                    )
+
+                    return structured_output
+
+                except StructuredOutputError as e:
+                    # 未通过结构化输出校验，提示模型修正输出
+                    last_error = e
+                    LOG.warning(
+                        f"Structured output error (attempt {attempt}/{max_attempts}): {e}"
+                    )
+                    if attempt < max_attempts:
+                        messages = [*messages, _structure_error_feedback(str(e))]
+
+                except InvalidAgentOutputError as e:
+                    # 未通过护栏校验，提示模型修正输出
                     last_error = e
                     LOG.warning(
                         f"Agent output invalid (attempt {attempt}/{max_attempts}): {e}"
                     )
                     if attempt < max_attempts:
-                        messages = [*messages, *_build_correction_messages(e)]
+                        messages = [*messages, _output_invalid_feedback(str(e))]
 
-            raise AgentOutputError(
-                f"Agent output invalid after {max_attempts} attempts: {last_error}"
+                except Exception:
+                    # 别的未知异常直接向上级抛出, 不用重试了。
+                    raise
+
+            # 重试次数超过最大值，循环结束，走到这里抛异常
+            raise MaxRetryExceededError(
+                f"Agent output invalid after {max_attempts} attempts, "
+                f"last error: {last_error}"
             ) from last_error
 
         finally:
