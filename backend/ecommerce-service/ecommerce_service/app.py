@@ -213,20 +213,51 @@ def search_products(
     query: str = Query(default="", max_length=100),
 ):
     statement = select(Product).where(Product.status == "active")
-    if query:
-        like = f"%{query}%"
-        statement = statement.where(
-            or_(
-                Product.name.ilike(like),
-                Product.category.ilike(like),
-                Product.description.ilike(like),
+    # 支持一次传入多个关键词（空格/中英文逗号/顿号分隔），避免模型为每个关键词
+    # 单独请求一次。去重后最多取 5 个，防止 OR 条件膨胀。
+    keywords = [
+        keyword
+        for keyword in query.replace("，", " ").replace(",", " ").replace("、", " ").split()
+        if keyword
+    ]
+    keywords = list(dict.fromkeys(keywords))[:5]
+    if keywords:
+        conditions = []
+        for keyword in keywords:
+            # Escape LIKE wildcards so user input is matched literally.
+            escaped = keyword.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            conditions.extend(
+                (
+                    Product.name.ilike(like, escape="\\"),
+                    Product.category.ilike(like, escape="\\"),
+                    Product.description.ilike(like, escape="\\"),
+                )
             )
-        )
+        # 任一关键词命中任一字段即视为匹配，避免多个关键词组合后变成 0 结果。
+        statement = statement.where(or_(*conditions))
     products = db.scalars(statement.order_by(Product.id).limit(20)).all()
+    if products:
+        message = f"找到 {len(products)} 个商品（已全部返回）"
+        if len(products) == 20:
+            message = "找到 20 个商品（最多返回 20 个，可能还有更多）"
+    else:
+        # 告诉模型当前可用的类目，避免它继续用不存在的类目/特征试探。
+        categories = db.scalars(
+            select(Product.category)
+            .where(Product.status == "active")
+            .distinct()
+            .order_by(Product.category)
+        ).all()
+        message = (
+            f"没有找到匹配的商品，可用类目：{'、'.join(categories)}"
+            if categories
+            else "当前没有在售商品"
+        )
     return tool_result(
         True,
         ToolResultCode.OK,
-        f"找到 {len(products)} 个商品",
+        message,
         [product_payload(p) for p in products],
     )
 

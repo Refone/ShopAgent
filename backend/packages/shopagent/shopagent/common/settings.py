@@ -133,6 +133,22 @@ class Settings(BaseSettings):
         3, description="Maximum number of attempts for LLM to produce valid output."
     )
 
+    # Agent run budget
+    agent_max_steps: int = Field(
+        20,
+        description=(
+            "Maximum LangGraph steps for one agent run. "
+            "The langgraph default (10007) is effectively unlimited."
+        ),
+    )
+    agent_run_timeout_seconds: int = Field(
+        25,
+        description=(
+            "Wall-clock budget for one agent run, in seconds. "
+            "Must be less than ai_timeout_seconds."
+        ),
+    )
+
     history_message_limit: int = Field(
         20, description="Maximum number of historical messages to retain."
     )

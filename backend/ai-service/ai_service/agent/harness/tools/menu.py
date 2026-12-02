@@ -8,6 +8,7 @@ from ai_service.agent.harness.tools.core.business import (
     get_product,
     list_after_sales,
     list_orders,
+    list_products,
     search_products,
 )
 
@@ -58,5 +59,6 @@ TOOL_MENU = ToolMenu(
         (get_order, ToolCategory.BUSINESS),
         (get_logistics, ToolCategory.BUSINESS),
         (list_after_sales, ToolCategory.BUSINESS),
+        (list_products, ToolCategory.BUSINESS),
     ]
 )

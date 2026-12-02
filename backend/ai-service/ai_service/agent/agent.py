@@ -1,4 +1,5 @@
 from langchain.agents import create_agent
+from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain.agents.structured_output import ToolStrategy
 
 from ai_service.agent.harness.prompt.system_prompt import build_system_prompt
@@ -16,6 +17,20 @@ def create_ai_agent():
         #     AgentStructuredOutput
         # ),  # 显式通过模型能力结构化输出，而非降级为结构化工具调用, Deepseek 大概率第一次格式错误
         response_format=ToolStrategy(AgentStructuredOutput),
+        middleware=[
+            # 两个工具调用(同类商品搜索和浏览商品列表)次数限制
+            # 防止 Agent 逛街停不下来
+            ToolCallLimitMiddleware(
+                tool_name="search_products",
+                run_limit=3,
+                exit_behavior="continue",
+            ),
+            ToolCallLimitMiddleware(
+                tool_name="list_products",
+                run_limit=2,
+                exit_behavior="continue",
+            ),
+        ],
     )
 
 

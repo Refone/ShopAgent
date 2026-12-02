@@ -1,3 +1,4 @@
+import asyncio
 import time
 from typing import Any
 
@@ -5,6 +6,7 @@ from fastapi import HTTPException, status
 from langchain.agents.structured_output import StructuredOutputError
 from langchain_core.callbacks import UsageMetadataCallbackHandler
 from langchain_core.messages import BaseMessage, HumanMessage
+from langgraph.errors import GraphRecursionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_service.agent.harness.run.context import AgentRunContext
@@ -24,6 +26,10 @@ from shopagent.schemas.orm.ai_service import AgentTrace, AgentTraceStatus
 
 class MaxRetryExceededError(Exception):
     """Agent 耗尽最大重试次数，仍未生成有效输出"""
+
+
+class AgentBudgetExceededError(Exception):
+    """Agent 超过运行预算（步数或时间）"""
 
 
 def _structure_error_feedback(error_detail: str) -> BaseMessage:
@@ -160,20 +166,29 @@ class AgentExecutor:
         usage_callback = UsageMetadataCallbackHandler()
         config = {
             "callbacks": [usage_callback],
+            # LangGraph 默认 recursion_limit 是 10007, 这里用 agent_max_steps 覆盖
+            "recursion_limit": self._settings.agent_max_steps,
         }
 
         # Agent invoke
         last_error: Exception | None = None
         max_attempts = self._settings.llm_max_output_attempts
+        deadline = time.monotonic() + self._settings.agent_run_timeout_seconds
         try:
             for attempt in range(1, max_attempts + 1):
-                try:
-                    state = await self._agent.ainvoke(
-                        # 这个字典里其他 key，可见 AgentState 定义
-                        {"messages": messages},
-                        context=context,
-                        config=config,
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise AgentBudgetExceededError(
+                        f"Agent 执行超过 {self._settings.agent_run_timeout_seconds} 秒预算"
                     )
+                try:
+                    async with asyncio.timeout(remaining):
+                        state = await self._agent.ainvoke(
+                            # 这个字典里其他 key，可见 AgentState 定义
+                            {"messages": messages},
+                            context=context,
+                            config=config,
+                        )
 
                     # 按接口约定字段 structured_response 提取结构化输出字段
                     structured_response_json = state.get("structured_response", None)
@@ -215,6 +230,18 @@ class AgentExecutor:
                     )
                     if attempt < max_attempts:
                         messages = [*messages, _output_invalid_feedback(str(e))]
+
+                except GraphRecursionError as e:
+                    # 达到 LangGraph 步数上限，继续跑只会更慢，直接中止
+                    raise AgentBudgetExceededError(
+                        f"Agent 达到最大步数限制 {self._settings.agent_max_steps}"
+                    ) from e
+
+                except TimeoutError as e:
+                    # 单次 run 超出总时间预算
+                    raise AgentBudgetExceededError(
+                        f"Agent 执行超过 {self._settings.agent_run_timeout_seconds} 秒预算"
+                    ) from e
 
                 except Exception:
                     # 别的未知异常直接向上级抛出, 不用重试了。

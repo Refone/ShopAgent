@@ -55,12 +55,16 @@ class EcommerceClient:
 
 @tool
 async def search_products(
-    query: Annotated[str, "商品名称、类别、规格或用户描述的购买需求"],
+    query: Annotated[
+        str,
+        "商品名称、类别、规格或用户描述的购买需求；多个关键词用空格分隔，服务端按 OR 匹配",
+    ],
     runtime: ToolRuntime[AgentRunContext],
 ) -> str:
     """
     根据用户需求搜索当前在售商品。
     用户询问某类商品、商品名称，但没有明确商品编号时调用。
+    多个关键词（如“蓝牙 降噪 耳机”）请一次传入并用空格分隔，不要逐个关键词多次调用。
     返回匹配商品的名称、类别、价格、库存、状态、描述和规格。
     """
 
@@ -230,4 +234,26 @@ async def list_after_sales(
         operator=lambda: ecommerce_client.get_json(
             "/after-sales", query_params=query_params
         ),
+    )
+
+
+@tool
+async def list_products(
+    runtime: ToolRuntime[AgentRunContext],
+    category: Annotated[
+        str | None, "可选商品类目，例如 数码音频；不确定就留空，返回全部"
+    ] = None,
+) -> str:
+    """
+    浏览在售商品目录。
+    用户问“还有别的吗 / 有哪些商品 / 推荐一下”，或需要确认某类目的全部商品时调用。
+    调一次就能拿到该类目全部商品，不要再用 search_products 逐个关键词试探。
+    """
+    ecommerce = EcommerceClient(runtime.context.access_token)
+    params = {"query": category} if category else None
+    return await tool_executor.execute_tool(
+        runtime,
+        "list_products",
+        {"category": category},
+        operator=lambda: ecommerce.get_json("/products", query_params=params),
     )
