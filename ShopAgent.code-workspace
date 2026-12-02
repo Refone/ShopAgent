@@ -24,6 +24,7 @@
       "**/Thumbs.db": true,
     },
 
+    "python.analysis.exclude": ["var", "test"],
     "python.analysis.extraPaths": [
       "${workspaceFolder:backend}/packages/shopagent",
       "${workspaceFolder:backend}/customer-service",

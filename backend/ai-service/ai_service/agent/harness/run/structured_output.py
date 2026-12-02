@@ -6,7 +6,11 @@ from shopagent.schemas.enums import ReplyType
 
 
 class PageActionData(LLMStructuredOutputModel):
-    """定义 Agent 建议用户前往页面完成的操作。"""
+    """定义 Agent 建议用户前往页面完成的操作。
+    Attributes:
+        action_code (ActionCode): 服务端允许的页面动作编码
+        resource_id (str | None): 页面动作关联的业务资源编号，仅具体订单操作或订单详情页面需要提供。必须来自工具成功确认的业务资源，不允许模型自行生成。订单列表页不提供。
+    """
 
     action_code: ActionCode = Field(description="服务端允许的页面动作编码")
 
@@ -26,7 +30,9 @@ class AgentStructuredOutput(LLMStructuredOutputModel):
 
     reply_type: ReplyType = Field(description="本轮客服回复的业务类型")
 
-    text: str = Field(min_length=1, description="可以直接展示给用户的完整回复内容")
+    reply_text: str = Field(
+        min_length=1, description="可以直接展示给用户的完整回复内容"
+    )
 
     handoff_summary: str | None = Field(
         default=None,

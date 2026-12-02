@@ -1,4 +1,5 @@
 from langchain.agents import create_agent
+from langchain.agents.structured_output import ToolStrategy
 
 from ai_service.agent.harness.prompt.system_prompt import build_system_prompt
 from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
@@ -11,7 +12,10 @@ def create_ai_agent():
         model=get_deepseek(),
         system_prompt=build_system_prompt(),
         tools=TOOL_MENU.get_agent_tools(),
-        response_format=AgentStructuredOutput,
+        # response_format=ProviderStrategy(
+        #     AgentStructuredOutput
+        # ),  # 显式通过模型能力结构化输出，而非降级为结构化工具调用, Deepseek 大概率第一次格式错误
+        response_format=ToolStrategy(AgentStructuredOutput),
     )
 
 

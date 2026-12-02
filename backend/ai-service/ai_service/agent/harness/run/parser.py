@@ -1,12 +1,17 @@
 import json
-from typing import Any
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
+from ai_service.agent.harness.rules.page_action import PAGE_ACTION_MENU, PageAction
+from ai_service.agent.harness.run.structured_output import (
+    AgentStructuredOutput,
+    PageActionData,
+)
 from shopagent.common.settings import get_settings
-from shopagent.schemas.api.ai_service import AgentRunRequest
+from shopagent.schemas.api.ai_service import AgentRunRequest, AgentRunResponse
 from shopagent.schemas.domain.message import MessageData
 from shopagent.schemas.enums import MessageRole
+from shopagent.schemas.view.user_page import LinkCard
 
 
 def _build_history_messages(history: list[MessageData]) -> list[MessageData]:
@@ -120,26 +125,28 @@ def build_messages(payload: AgentRunRequest) -> list[BaseMessage]:
     return messages
 
 
-def build_result(run_result: dict[str, Any]) -> dict[str, Any]:
+def _build_linkcard(page_action_data: PageActionData | None) -> LinkCard | None:
     """
-    构建最终的 Agent 执行结果
-
-    Agent 状态中的 messages 是 LangChain 消息对象，不能直接 JSON 序列化，
-    需要先转换为普通字典；其余字段再统一做一次 JSON 往返，保证可写入 JSONB。
+    构建 LinkCard 类型的页面动作
     """
+    if not page_action_data:
+        return None
 
-    state: dict[str, Any] = run_result or {}
-    messages: list[Any] = state.get("messages") or []
+    page_action: PageAction | None = PAGE_ACTION_MENU.get_definition(
+        page_action_data.action_code
+    )
+    if not page_action:
+        return None
 
-    serialized_messages = [
-        message.model_dump(mode="json") if isinstance(message, BaseMessage) else message
-        for message in messages
-    ]
+    return page_action.build_page(page_action_data.resource_id)
 
-    return json.loads(
-        json.dumps(
-            {**state, "messages": serialized_messages},
-            ensure_ascii=False,
-            default=str,
-        )
+
+def build_result(
+    revision: int,
+    agent_result: AgentStructuredOutput,
+) -> AgentRunResponse:
+    return AgentRunResponse(
+        **agent_result.model_dump(exclude={"page_action"}),
+        revision=revision,
+        page_action=_build_linkcard(agent_result.page_action),
     )

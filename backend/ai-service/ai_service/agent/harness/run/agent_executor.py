@@ -8,7 +8,8 @@ from langchain_core.messages import BaseMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_service.agent.harness.run.context import AgentRunContext
-from ai_service.agent.harness.run.parser import build_messages, build_result
+from ai_service.agent.harness.run.parser import build_messages
+from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
 from ai_service.agent.harness.validator.validator import (
     ValidateAgentOutError,
     Validator,
@@ -37,7 +38,7 @@ def _build_correction_messages(error: Exception) -> list[BaseMessage]:
     messages.append(
         HumanMessage(
             content=(
-                "你上一次的输出不符合接口约定，错误如下：\n"
+                "你上一次的输出可能存在格式、事实、决策等方面的错误，异常信息如下：\n"
                 f"{error}\n"
                 "请重新输出，不要附加解释。"
             )
@@ -57,15 +58,15 @@ class AgentExecutor:
     async def start_run(
         self,
         payload: AgentRunRequest,
-    ) -> dict[str, Any]:
+    ) -> AgentStructuredOutput:
         """
-        Start the execution of an agent run.
+        开始一次 Agent 调用。
 
-        1. Create a trace for an Agent run.
-        2. Invoke the Agent to execute.
-        3. Record the status based on the Agent execution outcome.
-        4. Commit the transaction
-        5. Return the final result.
+        1. 创建 AgentTrace 对象.
+        2. 调用 Agent 执行.
+        3. 根据 Agent 执行结果记录状态.
+        4. 提交事务
+        5. 返回最终结果.
 
         """
 
@@ -104,12 +105,10 @@ class AgentExecutor:
                 trace=agent_trace,
             )
 
-            result = build_result(run_result)
-
             agent_trace.status = AgentTraceStatus.COMPLETED
-            agent_trace.result = result
+            agent_trace.result = run_result.model_dump()
 
-            return result
+            return run_result
 
         except RuntimeError as e:
             LOG.exception("Agent execution failed")
@@ -139,7 +138,7 @@ class AgentExecutor:
         payload: AgentRunRequest,
         context: AgentRunContext,
         trace: AgentTrace,
-    ) -> dict[str, Any] | None:
+    ) -> AgentStructuredOutput | None:
 
         # 构建 LangChain 标准消息对象
         messages = build_messages(payload)
@@ -156,12 +155,24 @@ class AgentExecutor:
         try:
             for attempt in range(1, max_attempts + 1):
                 try:
-                    return await self._agent.ainvoke(
+                    state = await self._agent.ainvoke(
                         # 这个字典里其他 key，可见 AgentState 定义
                         {"messages": messages},
                         context=context,
                         config=config,
                     )
+                    output = state.get("structured_response")
+
+                    if output is None:
+                        LOG.warning(
+                            "Structured response is missing in the agent output"
+                        )
+                        raise StructuredOutputError(
+                            "结构化输出内容中没有 structured_response 字段"
+                        )
+
+                    return AgentStructuredOutput.model_validate(output)
+
                 except (StructuredOutputError, ValidateAgentOutError) as e:
                     last_error = e
                     LOG.warning(

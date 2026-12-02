@@ -116,8 +116,8 @@ async def get_product(
 async def list_orders(runtime: ToolRuntime[AgentRunContext]) -> str:
     """
     查询当前用户的订单列表。
-    用户询问自己的订单但没有明确订单编号时调用。
-    返回订单编号、状态、金额、创建时间和商品信息，只读取数据，不取消订单、退款或修改地址。
+    需要了解用户的订单信息时调用。
+    需要确认某笔订单最新状态但上下文订单号不明确时也可调用。
     """
 
     #  ecommerce_client.get_json("/orders")
@@ -136,15 +136,12 @@ async def list_orders(runtime: ToolRuntime[AgentRunContext]) -> str:
 
 @tool
 async def get_order(
-    order_id: Annotated[
-        str, "用户明确提供订单编号或订单列表返回的订单编号，例如 ORDER_001"
-    ],
+    order_id: Annotated[str, "订单编号，例如 ORDER_001"],
     runtime: ToolRuntime[AgentRunContext],
 ) -> str:
     """
     查询当前用户的一条订单详情。
-    用户已经明确订单编号，并询问该订单的状态、金额、创建时间或商品信息时调用。
-    只读取数据，不取消订单、退款或修改地址。
+    需要了解用户某个订单的状态、金额、下单时间或商品信息时调用；订单编号可来自当前消息或上下文。
     """
 
     # ecommerce_client.get_json(f"/orders/{normalized_order_id}")
