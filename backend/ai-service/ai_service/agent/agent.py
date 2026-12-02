@@ -1,6 +1,7 @@
 from langchain.agents import create_agent
 
 from ai_service.agent.harness.prompt.system_prompt import build_system_prompt
+from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
 from ai_service.agent.harness.tools.menu import TOOL_MENU
 from ai_service.agent.llm.deepseek import get_deepseek
 
@@ -10,6 +11,7 @@ def create_ai_agent():
         model=get_deepseek(),
         system_prompt=build_system_prompt(),
         tools=TOOL_MENU.get_agent_tools(),
+        response_format=AgentStructuredOutput,
     )
 
 

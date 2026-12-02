@@ -2,12 +2,13 @@ import time
 from typing import Any
 
 from fastapi import HTTPException, status
+from langchain.agents.structured_output import StructuredOutputError
 from langchain_core.callbacks import UsageMetadataCallbackHandler
+from langchain_core.messages import BaseMessage, HumanMessage
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_service.agent.harness.run.context import AgentRunContext
-from ai_service.agent.harness.run.input import build_messages
-from ai_service.agent.harness.run.output import build_result
+from ai_service.agent.harness.run.parser import build_messages, build_result
 from ai_service.agent.harness.validator.validator import (
     ValidateAgentOutError,
     Validator,
@@ -18,6 +19,32 @@ from shopagent.infra.logger import LOG
 from shopagent.schemas.api.ai_service import AgentRunRequest
 from shopagent.schemas.enums import UserRole
 from shopagent.schemas.orm.ai_service import AgentTrace, AgentTraceStatus
+
+
+class AgentOutputError(Exception):
+    """Agent 耗尽最大重试次数，仍未生成有效输出"""
+
+
+def _build_correction_messages(error: Exception) -> list[BaseMessage]:
+    """把上一次的错误输出与纠错要求拼进上下文，让模型自我修正。"""
+    messages: list[BaseMessage] = []
+
+    # StructuredOutputError 自带模型原始输出，回灌给模型效果最好
+    ai_message = getattr(error, "ai_message", None)
+    if isinstance(ai_message, BaseMessage):
+        messages.append(ai_message)
+
+    messages.append(
+        HumanMessage(
+            content=(
+                "你上一次的输出不符合接口约定，错误如下：\n"
+                f"{error}\n"
+                "请重新输出，不要附加解释。"
+            )
+        )
+    )
+
+    return messages
 
 
 class AgentExecutor:
@@ -124,18 +151,28 @@ class AgentExecutor:
         }
 
         # Agent invoke
+        last_error: Exception | None = None
+        max_attempts = self._settings.llm_max_output_attempts
         try:
-            agent_result = await self._agent.ainvoke(
-                {"messages": messages},  # 这个字典里其他 key，可见 AgentState 定义
-                context=context,
-                config=config,
-            )
+            for attempt in range(1, max_attempts + 1):
+                try:
+                    return await self._agent.ainvoke(
+                        # 这个字典里其他 key，可见 AgentState 定义
+                        {"messages": messages},
+                        context=context,
+                        config=config,
+                    )
+                except (StructuredOutputError, ValidateAgentOutError) as e:
+                    last_error = e
+                    LOG.warning(
+                        f"Agent output invalid (attempt {attempt}/{max_attempts}): {e}"
+                    )
+                    if attempt < max_attempts:
+                        messages = [*messages, *_build_correction_messages(e)]
 
-            return agent_result
-        except ValidateAgentOutError:
-            LOG.exception("Agent validation failed")
-
-            # 重试纠错
+            raise AgentOutputError(
+                f"Agent output invalid after {max_attempts} attempts: {last_error}"
+            ) from last_error
 
         finally:
             # 审计

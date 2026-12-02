@@ -1,10 +1,12 @@
-from pydantic import BaseModel, Field
+from pydantic import Field
 
-from shopagent.schemas.domain.message import Choice, MessageData, PageAction
+from shopagent.schemas.base import APIContractModel
+from shopagent.schemas.domain.message import Choice, MessageData
 from shopagent.schemas.enums import ReplyType
+from shopagent.schemas.view.user_page import LinkCard
 
 
-class AgentRunRequest(BaseModel):
+class AgentRunRequest(APIContractModel):
     user_id: str
     conversation_id: int
     turn_id: int
@@ -15,7 +17,7 @@ class AgentRunRequest(BaseModel):
     )
 
 
-class AgentRunResponse(BaseModel):
+class AgentRunResponse(APIContractModel):
     revision: int = Field(description="Turn revision, used to detect stale results.")
     reply_type: ReplyType = Field(description="Reply type, see the ReplyType enum.")
     reply_text: str = Field(description="Reply text that can be shown to the user.")
@@ -24,7 +26,7 @@ class AgentRunResponse(BaseModel):
         default=None,
         description="Handoff summary, only set for REQUEST_HANDOFF replies.",
     )
-    page_action: PageAction | None = Field(
+    page_action: LinkCard | None = Field(
         default=None,
         description="Suggested page URL for a database write operation.",
     )

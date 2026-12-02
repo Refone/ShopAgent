@@ -1,11 +1,12 @@
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import Field
 
+from shopagent.schemas.base import APIContractModel
 from shopagent.schemas.enums import MessageType
 
 
-class ChatMessageResponse(BaseModel):
+class ChatMessageResponse(APIContractModel):
     """
     POST /api/v1/chat/messages response
 
@@ -18,7 +19,7 @@ class ChatMessageResponse(BaseModel):
     )
 
 
-class ChatMessageRequest(BaseModel):
+class ChatMessageRequest(APIContractModel):
     """
     POST /api/v1/chat/messages
 
@@ -47,7 +48,7 @@ class ChatMessageRequest(BaseModel):
     )
 
 
-class ReplyRequest(BaseModel):
+class ReplyRequest(APIContractModel):
     text: str = Field(
         title="Reply text",
         description="The text content of the reply message.",

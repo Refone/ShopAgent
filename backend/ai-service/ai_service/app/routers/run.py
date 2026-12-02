@@ -28,7 +28,6 @@ async def start_run_endpoint(
     agent_result = await agent_executor.start_run(payload=payload)
 
     return AgentRunResponse(
-        status="success",
         revision=payload.turn_revision,
         reply_type=ReplyType.ANSWER,
         reply_text=agent_result["messages"][-1]["content"],

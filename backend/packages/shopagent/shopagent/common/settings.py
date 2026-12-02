@@ -129,6 +129,9 @@ class Settings(BaseSettings):
     llm_base_url: str = Field("https://api.deepseek.com", description="LLM base URL.")
     llm_timeout_seconds: int = Field(30, description="LLM request timeout in seconds.")
     llm_thinking_mode: bool = Field(False, description="LLM thinking mode enabled.")
+    llm_max_output_attempts: int = Field(
+        3, description="Maximum number of attempts for LLM to produce valid output."
+    )
 
     history_message_limit: int = Field(
         20, description="Maximum number of historical messages to retain."

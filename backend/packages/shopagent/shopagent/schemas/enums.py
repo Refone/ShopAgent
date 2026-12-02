@@ -103,13 +103,13 @@ class TurnStatus(StrEnum):
 
 
 class ReplyType(StrEnum):
-    """Reply type returned by the AI service.
+    """AI 回复类型.
 
     Attributes:
-        ANSWER: Normal answer.
-        REQUEST_HANDOFF: Request to hand off to a human agent.
-        CLARIFY: Clarification needed (missing order id or required information).
-        DECLINE: Declined because the request is out of scope.
+        ANSWER: 正常回复.
+        REQUEST_HANDOFF: 请求转接人工客服.
+        CLARIFY: 需要澄清（缺少关键信息）.
+        DECLINE: 拒绝，因为请求超出处理范围.
     """
 
     ANSWER = "ANSWER"
