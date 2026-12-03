@@ -3,11 +3,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from customer_service.app.services.handoff import (
-    HandoffService,  # TODO: remove dependency
-)
-from customer_service.app.services.shared import (
-    insert_system_message,
+from customer_service.app.services.notification import (
     post_notification,
 )
 from shopagent.common.settings import get_settings
@@ -26,23 +22,52 @@ from shopagent.schemas.orm.customer_service import (
     ConversationTurn,
     Message,
 )
-from shopagent.template.chat_template import TEMPLATE_HUMAN_HANDOFF_REQUESTED
 
 
 class ChatService:
     def __init__(self, db_session: AsyncSession):
         self._settings = get_settings()
         self._db = db_session
-        self._handoff_service = HandoffService(db_session)
 
-    async def reply_to_user(
+    async def insert_system_message(
+        self,
+        conversation: Conversation,
+        message_text: str,
+        notify_user: bool = False,
+        notify_staff: bool = False,
+    ) -> None:
+        now = get_utcnow()
+
+        system_message = Message(
+            uuid=get_uid(UUIDPrefix.MESSAGE),
+            conversation_id=conversation.id,
+            role=MessageRole.SYSTEM,
+            message_type=MessageType.TEXT,
+            content=TextContent(text=message_text).model_dump(),
+            created_at=now,
+        )
+
+        self._db.add(system_message)
+        await self._db.flush()
+
+        await post_notification(
+            db_session=self._db,
+            conversation=conversation,
+            message=system_message,
+            notification_type=RealtimeEventType.NEW_MESSAGE,
+            notify_user=notify_user,
+            notify_staff=notify_staff,
+        )
+
+    async def human_reply_to_user(
         self,
         conversation: Conversation,
         message_text: str,
     ) -> None:
         """
-        Reply to the user in the given conversation with the provided message text.
+        人工客服在会话 conversation 中，回复用户 message_text 内容, 并发送通知给用户
         """
+
         now = get_utcnow()
 
         reply_message = Message(
@@ -118,18 +143,17 @@ class ChatService:
             case ConversationMode.AI:
                 # AI mode.
                 # 如果捕获【人工服务】关键词，触发人工服务请求。
-                if (
-                    message_type == MessageType.TEXT
-                    and "人工服务" in message_content.get("text")
-                ):
-                    await self._handoff_service.request_handoff(conversation)
-                    await insert_system_message(
-                        db_session=self._db,
-                        conversation=conversation,
-                        message_text=TEMPLATE_HUMAN_HANDOFF_REQUESTED,
-                        notify_user=True,
-                    )
-                    return "handoff"
+                # if (
+                #     message_type == MessageType.TEXT
+                #     and "人工服务" in message_content.get("text")
+                # ):
+                #     await self._handoff_service.request_handoff(conversation)
+                #     await self.insert_system_message(
+                #         conversation=conversation,
+                #         message_text=TEMPLATE_HUMAN_HANDOFF_REQUESTED,
+                #         notify_user=True,
+                #     )
+                #     return "handoff"
 
                 # Get a conversation turn:
                 #   1. no active turn -> create a new turn

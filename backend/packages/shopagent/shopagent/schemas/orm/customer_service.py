@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -15,6 +14,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
+from shopagent.schemas.domain.event import RealtimeEventData
 from shopagent.schemas.domain.message import MessageContent
 from shopagent.schemas.enums import (
     ConversationMode,
@@ -224,7 +224,7 @@ class RealtimeEvent(CSOrmBase):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     target: Mapped[str] = mapped_column(String(80), index=True)
     event_type: Mapped[RealtimeEventType] = mapped_column(String(50), index=True)
-    data: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    data: Mapped[RealtimeEventData | None] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )

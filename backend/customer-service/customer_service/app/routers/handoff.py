@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from customer_service.app.dependencies import DBSessionDep
 from customer_service.app.services.chat import ChatService
 from customer_service.app.services.handoff import HandoffService
-from customer_service.app.services.shared import insert_system_message
 from shopagent.infra.auth import CurrentUser, require_roles
 from shopagent.schemas.api.customer_service import ReplyRequest
 from shopagent.schemas.enums import UserRole
@@ -101,7 +100,7 @@ async def reply_messages_endpoint(
     try:
         conversation = await handoff_service.acquire_conversation(handoff_id)
 
-        await chat_service.reply_to_user(conversation, payload.text)
+        await chat_service.human_reply_to_user(conversation, payload.text)
 
         await db_session.commit()
 
@@ -122,12 +121,12 @@ async def resolve_handoff_endpoint(
     _: Annotated[CurrentUser, Depends(require_roles(UserRole.STAFF))],
 ):
     handoff_service = HandoffService(db_session)
+    chat_service = ChatService(db_session)
 
     try:
         conversation = await handoff_service.resolve_handoff(handoff_id)
 
-        await insert_system_message(
-            db_session=db_session,
+        await chat_service.insert_system_message(
             conversation=conversation,
             message_text=HANDOFF_RESOLVED,
             notify_user=True,

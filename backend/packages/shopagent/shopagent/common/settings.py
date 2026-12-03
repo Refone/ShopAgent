@@ -116,7 +116,7 @@ class Settings(BaseSettings):
     )
 
     ai_timeout_seconds: int = Field(
-        30, description="Timeout for requests to the AI service, in seconds."
+        60, description="Timeout for requests to the AI service, in seconds."
     )
 
     # Redis

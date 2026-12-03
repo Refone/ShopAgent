@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from customer_service.app.services.shared import insert_system_message
+from customer_service.app.services.chat import ChatService
 from shopagent.common.utils import get_utcnow
 from shopagent.schemas.enums import (
     ConversationMode,
@@ -24,16 +24,27 @@ async def _acquire_handoff_and_conversation(
     db_session: AsyncSession,
     handoff_id: str,
 ) -> tuple[Handoff, Conversation]:
-    handoff = await db_session.scalar(
-        select(Handoff)
-        .where(Handoff.id == handoff_id)
+
+    # 先查询 handoff，获取 conversation_id（暂不加锁, 避免 ABBA）
+    conversation_id = await db_session.scalar(
+        select(Handoff.conversation_id).where(Handoff.id == handoff_id)
+    )
+
+    # 先锁定 Conversation
+    conversation = await db_session.scalar(
+        select(Conversation)
+        .where(Conversation.id == conversation_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     )
 
-    conversation = await db_session.scalar(
-        select(Conversation)
-        .where(Conversation.id == handoff.conversation_id)
+    # 再锁定 Handoff
+    handoff = await db_session.scalar(
+        select(Handoff)
+        .where(
+            Handoff.id == handoff_id,
+            Handoff.conversation_id == conversation.id,
+        )
         .with_for_update()
         .execution_options(populate_existing=True)
     )
@@ -44,6 +55,7 @@ async def _acquire_handoff_and_conversation(
 class HandoffService:
     def __init__(self, db_session: AsyncSession):
         self._db = db_session
+        self._chat_service = ChatService(db_session)
 
     async def acquire_conversation(self, handoff_id: str) -> Conversation:
         conversation = await self._db.scalar(
@@ -94,8 +106,7 @@ class HandoffService:
         handoff.staff_id = staff_id
         conversation.mode = ConversationMode.HUMAN
 
-        await insert_system_message(
-            db_session=self._db,
+        await self._chat_service.insert_system_message(
             conversation=conversation,
             message_text=HANDOFF_CONNECTED(staff_id),
             notify_user=True,

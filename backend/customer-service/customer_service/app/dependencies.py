@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from customer_service.app.services.chat import ChatService
 from customer_service.app.services.handoff import HandoffService
-from customer_service.app.services.realtime import RealtimeService
 from shopagent.infra.pgsql import get_cs_db_session
 
 DBSessionDep = Annotated[AsyncSession, Depends(get_cs_db_session)]
@@ -31,12 +30,3 @@ def get_handoff_service(
 
 
 HandoffServiceDep = Annotated[HandoffService, Depends(get_handoff_service)]
-
-
-def get_realtime_service(
-    db_session: DBSessionDep,
-) -> RealtimeService:
-    return RealtimeService(db_session)
-
-
-RealtimeServiceDep = Annotated[RealtimeService, Depends(get_realtime_service)]

@@ -133,6 +133,7 @@ class Choice(ViewModel):
 
 
 MessageContent: TypeAlias = Annotated[
+    # Message 目前支持这些款式的内容
     TextContent | ObjectContent | AiReplyContent,
     Field(discriminator="type"),
 ]
