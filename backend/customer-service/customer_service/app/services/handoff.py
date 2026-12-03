@@ -150,6 +150,7 @@ class HandoffService:
             created_at=now,
         )
         self._db.add(handoff)
+        await self._db.flush()
 
         # 创建新工单客服端通知事件
         handoff_event = RealtimeEvent(

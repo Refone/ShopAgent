@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, TypeAlias
+from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import BaseModel
 
 from shopagent.schemas.base import ViewModel
-from shopagent.schemas.enums import MessageContentType, MessageObjectType, ReplyType
+from shopagent.schemas.enums import MessageObjectType, ReplyType
 from shopagent.schemas.view.user_page import LinkCard
 
 
@@ -15,62 +15,55 @@ class MessageData(BaseModel):
     content: dict[str, Any]
 
 
-class MessageContentBase(BaseModel):
+class TextContent(ViewModel):
     """
-    Base class for all message content types.
-    """
+    纯文本消息。
 
-    model_config = ConfigDict(
-        extra="forbid",  # 禁止出现未定义的字段
-        frozen=True,  # 创建后不可修改
-    )
+    Attributes:
+        text (str): 消息的文本内容。
 
-
-class TextContent(MessageContentBase):
-    """
-    Pure text message content.
     Example:
     {
         "text": "我的订单什么时候发货？"
     }
-
-    Attributes:
-        text: pure text content.
     """
 
-    type: Literal[MessageContentType.TEXT] = (
-        MessageContentType.TEXT
-    )  # Auto generated field
     text: str
 
 
-class ObjectContent(MessageContentBase):
+class ObjectContent(ViewModel):
     """
-    Object message: The user clicked on an order or product.
-    Example:
-    {
-        "object_type": "order",
-        "object_id": "ORDER_001",
-        "query_text": "我想取消"
-    }
+    对象消息：用户点击了订单或商品。
+
 
     Attributes:
         object_type (MessageObjectType): "order" | "product".
         object_id (str): ID of the object.
         query_text (str | None): Optional, only required when something needs to be backfilled.
+
+    Example:
+        {
+            "object_type": "order",
+            "object_id": "ORDER_001",
+            "query_text": "我想取消"
+        }
     """
 
-    type: Literal[MessageContentType.OBJECT] = (
-        MessageContentType.OBJECT
-    )  # Auto generated field
     object_type: MessageObjectType
     object_id: str
     query_text: str | None = None
 
 
-class AiReplyContent(MessageContentBase):
+class AiReplyContent(ViewModel):
     """
     AI 回复的消息内容。
+
+    Attributes:
+        reply_type (ReplyType): AI 回复的类型。
+        text (str): 回复的文本内容。
+        summary (str | None): 回复的摘要（如有）。
+        page_action (LinkCard | None): 可选的页面动作（如有），展示为一个链接卡片。
+        choices (list[Choice] | None): 可选的可选择项列表。
 
     Example:
     {
@@ -88,18 +81,8 @@ class AiReplyContent(MessageContentBase):
         "page_action": {...},
         "choices": [...],
     }
-
-    Attributes:
-        reply_type (ReplyType): AI 回复的类型。
-        text (str): 回复的文本内容。
-        summary (str | None): 回复的摘要（如有）。
-        page_action (LinkCard | None): 可选的页面动作（如有），展示为一个链接卡片。
-        choices (list[Choice] | None): 可选的可选择项列表。
     """
 
-    type: Literal[MessageContentType.AI_REPLY] = (
-        MessageContentType.AI_REPLY
-    )  # Auto generated field
     reply_type: ReplyType
     text: str
     summary: str | None = None
@@ -109,7 +92,13 @@ class AiReplyContent(MessageContentBase):
 
 class Choice(ViewModel):
     """
-    Choice message: Represents a selectable option in the AI reply.
+    选择消息：表示 AI 回复中的可选项。
+
+    Attributes:
+        object_type (MessageObjectType): 对象的类型。
+        object_id (str): 对象的 ID。
+        label (str): 选项的标签。
+        description (str): 选项的描述。
 
     Example:
     {
@@ -118,24 +107,9 @@ class Choice(ViewModel):
         "label": "ORDER_001 · 无线耳机、充电线",
         "description": "¥699.00 · 待发货",
     }
-
-    Attributes:
-        object_type (MessageObjectType): The type of the object.
-        object_id (str): The ID of the object.
-        label (str): The label of the choice.
-        description (str): The description of the choice.
     """
 
     object_type: MessageObjectType
     object_id: str
     label: str
     description: str
-
-
-MessageContent: TypeAlias = Annotated[
-    # Message 目前支持这些款式的内容
-    TextContent | ObjectContent | AiReplyContent,
-    Field(discriminator="type"),
-]
-
-message_content_adapter = TypeAdapter(MessageContent)

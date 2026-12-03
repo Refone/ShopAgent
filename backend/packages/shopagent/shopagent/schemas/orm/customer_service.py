@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -15,7 +16,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 from shopagent.common.settings import get_settings
 from shopagent.common.utils import UUIDPrefix, get_uid, get_utcnow
 from shopagent.schemas.domain.event import RealtimeEventData
-from shopagent.schemas.domain.message import MessageContent
 from shopagent.schemas.enums import (
     ConversationMode,
     HandoffStatus,
@@ -145,13 +145,10 @@ class Message(CSOrmBase):
     message_type: Mapped[MessageType] = mapped_column(
         String(20), default=MessageType.TEXT
     )
-    content: Mapped[MessageContent] = mapped_column(JSONB)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=get_utcnow
     )
-
-    def __repr__(self):
-        return f"<Message id={self.id} uuid={self.uuid} conversation_id={self.conversation_id} turn_id={self.turn_id} role={self.role} message_type={self.message_type} content={self.content}>"
 
 
 class ConversationTurn(CSOrmBase):
@@ -166,6 +163,7 @@ class ConversationTurn(CSOrmBase):
         uuid: Unique turn identifier exposed to external systems.
         conversation_id: Foreign key to the owning conversation (conversations.id).
         status: Turn status, see TurnStatus; starts as COLLECTING.
+        retry: Retry count for the turn.
         revision: Turn revision, incremented whenever the turn status or content changes.
     """
 
@@ -188,17 +186,24 @@ class ConversationTurn(CSOrmBase):
     )
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     uuid: Mapped[str] = mapped_column(
-        String(80), unique=True, default=lambda: get_uid(UUIDPrefix.TURN)
+        String(80),
+        unique=True,
+        default=lambda: get_uid(UUIDPrefix.TURN),
     )
     conversation_id: Mapped[int] = mapped_column(
-        BigInteger,
-        ForeignKey("conversations.id"),
-        index=True,
+        BigInteger, ForeignKey("conversations.id"), index=True
     )
     status: Mapped[str] = mapped_column(
         String(30), default=TurnStatus.COLLECTING, index=True
     )
-    revision: Mapped[int] = mapped_column(Integer, default=0)
+    retry: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
+    revision: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+    )
 
     def __repr__(self):
         return f"<ConversationTurn id={self.id} uuid={self.uuid} conversation_id={self.conversation_id} status={self.status} revision={self.revision}>"

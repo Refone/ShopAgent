@@ -89,7 +89,10 @@ class Settings(BaseSettings):
         1000, description="Debounce window for messages in AI conversations."
     )
 
-    # Turn Worker Settings
+    # Worker Settings
+    max_retry_for_one_turn: int = Field(
+        3, description="Maximum number of retry attempts for a single turn."
+    )
     turn_worker_pull_interval_ms: int = Field(
         2000, description="Polling interval for the turn worker."
     )

@@ -12,6 +12,8 @@ from tenacity import (
     wait_exponential_jitter,
 )
 
+from customer_service.app.services.chat import ChatService
+from customer_service.app.services.handoff import HandoffService
 from customer_service.app.services.notification import post_notification
 from customer_service.workers.base import BaseWorker
 from shopagent.common.settings import get_settings
@@ -27,6 +29,7 @@ from shopagent.schemas.enums import (
     MessageRole,
     MessageType,
     RealtimeEventType,
+    ReplyType,
     TurnStatus,
 )
 from shopagent.schemas.orm.customer_service import (
@@ -34,24 +37,36 @@ from shopagent.schemas.orm.customer_service import (
     ConversationTurn,
     Message,
 )
+from shopagent.template.chat_template import TURN_WORKER_FALLBACK
 
 
 class NoTurnAvailable(Exception):
     """暂时没有需要处理的轮次"""
 
 
-class CorruptDataError(Exception):
+class TurnDataCorrupted(Exception):
     """数据异常, 如本该靠 id 能查到东西的, 没查到"""
 
+    def __init__(self, turn: ConversationTurn):
+        self.turn = turn
 
-class AIServiceCallException(Exception):
+
+class AIServiceCallError(Exception):
     """AI Service 调用失败, 包括网络不通以及返回结果异常"""
+
+    def __init__(self, conversation_id: str, turn_id: str, msg: str):
+        self.conversation_id = conversation_id
+        self.turn_id = turn_id
+        self.msg = msg
 
 
 class OutOfDateError(Exception):
     """数据过期
     1. 基于领取的会话轮次，用户进行了补充插话，则此次 AI 处理结果已过时无效。
     """
+
+    def __init__(self, turn: ConversationTurn):
+        self.turn = turn
 
 
 HISTORY_TRACE_LIMIT: int = 20
@@ -65,8 +80,13 @@ def _is_retryable(exc: BaseException) -> bool:
 
 def _on_retry_exhausted(retry_state) -> None:
     """重试耗尽后，把最后的底层异常翻译成业务异常。"""
+    payload: AgentRunRequest = retry_state.kwargs.get("payload") or retry_state.args[-1]
     exc = retry_state.outcome.exception()
-    raise AIServiceCallException(f"AI 服务请求失败(已重试): {exc}") from exc
+    raise AIServiceCallError(
+        payload.conversation_id,
+        payload.turn_id,
+        f"AI 服务请求失败(已重试): {exc}",
+    ) from exc
 
 
 class TurnWorker(BaseWorker):
@@ -94,6 +114,8 @@ class TurnWorker(BaseWorker):
         """
 
         async with self._session_factory() as session:
+            turn = None
+            conversation = None
             try:
                 # 领取一个处于 COLLECTING 状态的轮次
                 turn, conversation = await self._claim_turn_and_conv(session)
@@ -124,7 +146,7 @@ class TurnWorker(BaseWorker):
 
                 # 校验 AI 返回结果的 revision 是否与最新轮次一致。
                 # 如果不一致，改 Turn 状态 + 抛出 OutOfDateError。
-                self._check_revision(ai_result, turn)
+                await self._check_revision(ai_result, turn)
 
                 # 构建 AI 回复消息，并保存到数据库。
                 new_message = await self._save_ai_message(
@@ -133,6 +155,10 @@ class TurnWorker(BaseWorker):
                     turn,
                     ai_result,
                 )
+
+                # AI 结果指示需要人工接手
+                if ai_result.reply_type == ReplyType.REQUEST_HANDOFF:
+                    await HandoffService(session).request_handoff(conversation)
 
                 # 发送实时通知给用户，前端能实时显示 AI 回复。
                 await post_notification(
@@ -144,7 +170,7 @@ class TurnWorker(BaseWorker):
                     notify_staff=False,
                 )
 
-                # Commit the turn status change.
+                # 一切尘埃落定，提交事务。
                 turn.status = TurnStatus.COMPLETED
                 await session.commit()
 
@@ -152,29 +178,36 @@ class TurnWorker(BaseWorker):
 
             except NoTurnAvailable:
                 # 正常无可处理的轮次, 不算错误, 直接返回 False
-                await session.rollback()
                 return False
 
-            except (CorruptDataError, AIServiceCallException) as e:
-                # 数据库数据损坏，无法继续处理
-                LOG.exception(f"Failed to process turn {turn.id}: {e}")
-                turn.status = TurnStatus.FAILED
-                await session.commit()
-                return False
-
-            except OutOfDateError:
+            except OutOfDateError as e:
                 # 轮次已过期，AI 返回结果的 revision 与最新轮次不一致
-                LOG.warning("Turn revision updated, AI result Out of Date")
-                turn.status = TurnStatus.COLLECTING
+                # 这种重试不消耗重试次数
+                LOG.warning("Turn revision updated, AI result Out of Date: %s", e)
+                e.turn.status = TurnStatus.COLLECTING
                 await session.commit()
                 return False
 
-            except Exception as e:  # noqa
-                # 其他未预料的异常
-                LOG.exception(f"Unknown error: {e}")
-                turn.status = TurnStatus.FAILED
+            except AIServiceCallError as e:
+                LOG.exception(f"Failed to process turn {e.turn_id}: {e.msg}")
+                # 先回退, 然后重试或转人工处理
+                await session.rollback()
+                await self._retry_or_fallback(session, e.conversation_id, e.turn_id)
                 await session.commit()
                 return False
+
+            except TurnDataCorrupted as e:
+                LOG.exception(f"Turn data corrupted for turn {e.turn.id}")
+                # Turn 的数据库数据可能已损坏，标记为 FAILED
+                await session.rollback()
+                if e.turn:
+                    e.turn.status = TurnStatus.FAILED
+                    await session.commit()
+                return False
+
+            except Exception:
+                await session.rollback()
+                raise
 
     async def _claim_turn_and_conv(
         self, session: AsyncSession
@@ -192,6 +225,7 @@ class TurnWorker(BaseWorker):
         )
         turn = db_result.scalar_one_or_none()
         if turn is None:
+            await session.rollback()
             raise NoTurnAvailable()
 
         # 不需要锁 Conversation,
@@ -201,7 +235,7 @@ class TurnWorker(BaseWorker):
             turn.conversation_id,
         )
         if conversation is None:
-            raise CorruptDataError(f"Conversation not found for turn: {turn.id}")
+            raise TurnDataCorrupted(turn)
 
         return turn, conversation
 
@@ -224,7 +258,7 @@ class TurnWorker(BaseWorker):
 
         # 理论不该有这种情况，轮次创建流程中，Message.turn_id 被正确设置后才会入库
         if not current_turn_messages or len(current_turn_messages) == 0:
-            raise CorruptDataError(f"Turn {turn.id} has no messages")
+            raise TurnDataCorrupted(turn)
 
         first_message_id = current_turn_messages[0].id
 
@@ -282,26 +316,26 @@ class TurnWorker(BaseWorker):
                 response.raise_for_status()
                 return AgentRunResponse.model_validate(response.json())
 
-        except (httpx.ConnectError, httpx.ConnectTimeout):
-            raise  # 原样抛给 tenacity 判断是否重试
-
-        except httpx.HTTPStatusError as e:
-            if _is_retryable(e):
-                raise  # 5xx / 429 原样抛，交给 tenacity
-            raise AIServiceCallException("AI 服务请求失败: " + str(e)) from e
-
         except httpx.TimeoutException:
-            raise AIServiceCallException("AI 服务请求超时")
+            raise AIServiceCallError(
+                payload.conversation_id, payload.turn_id, "AI 服务请求超时"
+            )
 
         except httpx.HTTPError as e:
-            raise AIServiceCallException("AI 服务请求失败: " + str(e)) from e
+            raise AIServiceCallError(
+                payload.conversation_id, payload.turn_id, "AI 服务请求失败: " + str(e)
+            ) from e
 
         except httpx.InvalidURL as e:
-            raise AIServiceCallException(f"ai_service_url 非法: {e}") from e
+            raise AIServiceCallError(
+                payload.conversation_id, payload.turn_id, f"ai_service_url 非法: {e}"
+            ) from e
 
         except (ValidationError, JSONDecodeError, ValueError) as e:
-            raise AIServiceCallException(
-                "AI 返回结果不能通过结构化校验: " + str(e)
+            raise AIServiceCallError(
+                payload.conversation_id,
+                payload.turn_id,
+                "AI 返回结果不能通过结构化校验: " + str(e),
             ) from e
 
     async def _get_latest_turn_and_conv(
@@ -328,15 +362,17 @@ class TurnWorker(BaseWorker):
         )
 
         if not now_conv:
-            raise CorruptDataError(f"Conversation {conversation_id} not found")
+            raise ValueError(f"Conversation {conversation_id} not found")
 
         if not now_turn:
-            raise CorruptDataError(f"Turn {turn_id} not found")
+            raise ValueError(f"Turn {turn_id} not found")
 
         return now_turn, now_conv
 
-    def _check_revision(
-        self, ai_result: AgentRunResponse, now_turn: ConversationTurn
+    async def _check_revision(
+        self,
+        ai_result: AgentRunResponse,
+        now_turn: ConversationTurn,
     ) -> None:
         """
         检查 AI 返回结果的修订版本是否与当前轮次一致。
@@ -344,9 +380,7 @@ class TurnWorker(BaseWorker):
         """
 
         if ai_result.revision != now_turn.revision:
-            raise OutOfDateError(
-                f"Turn {now_turn.id} revision {ai_result.revision} -> {now_turn.revision}"
-            )
+            raise OutOfDateError(now_turn)
 
     async def _save_ai_message(
         self,
@@ -375,7 +409,7 @@ class TurnWorker(BaseWorker):
             turn_id=turn.id,
             role=MessageRole.AI,
             message_type=MessageType.TEXT,
-            content=message_content.model_dump(),
+            content=message_content.model_dump(mode="json"),
             created_at=now,
         )
 
@@ -386,3 +420,38 @@ class TurnWorker(BaseWorker):
         conversation.update_last_active(now)
 
         return new_message
+
+    async def _retry_or_fallback(
+        self,
+        session: AsyncSession,
+        conversation_id: str,
+        turn_id: str,
+    ) -> None:
+        """
+        回退轮次或触发人工干预。
+        """
+        conversation = await session.get(
+            Conversation,
+            conversation_id,
+            with_for_update=True,
+            populate_existing=True,
+        )
+        turn = await session.get(
+            ConversationTurn,
+            turn_id,
+            with_for_update=True,
+            populate_existing=True,
+        )
+
+        if turn.retry < self._settings.max_retry_for_one_turn:
+            # 把轮次重置为 COLLECTING 状态，准备重试。
+            turn.retry += 1
+            turn.status = TurnStatus.COLLECTING
+        else:
+            turn.status = TurnStatus.FAILED
+            await HandoffService(session).request_handoff(conversation)
+            await ChatService(session).insert_system_message(
+                conversation,
+                TURN_WORKER_FALLBACK,
+                notify_user=True,
+            )

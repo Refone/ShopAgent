@@ -10,8 +10,9 @@ from ai_service.agent.harness.run.structured_output import (
 from shopagent.common.settings import get_settings
 from shopagent.schemas.api.ai_service import AgentRunRequest, AgentRunResponse
 from shopagent.schemas.domain.message import MessageData
-from shopagent.schemas.enums import MessageRole
+from shopagent.schemas.enums import MessageRole, ReplyType
 from shopagent.schemas.view.user_page import LinkCard
+from shopagent.template.chat_template import AGENT_FALLBACK_HANDOFF_REQUESTED
 
 
 def _build_history_messages(history: list[MessageData]) -> list[MessageData]:
@@ -149,4 +150,12 @@ def build_result(
         **agent_result.model_dump(exclude={"page_action"}),
         revision=revision,
         page_action=_build_linkcard(agent_result.page_action),
+    )
+
+
+def fallback_handoff_result(revision: int) -> AgentRunResponse:
+    return AgentRunResponse(
+        revision=revision,
+        reply_type=ReplyType.REQUEST_HANDOFF,
+        reply_text=AGENT_FALLBACK_HANDOFF_REQUESTED,
     )

@@ -70,12 +70,14 @@ class ChatService:
 
         now = get_utcnow()
 
+        message_content = TextContent(text=message_text)
+
         reply_message = Message(
             uuid=get_uid(UUIDPrefix.MESSAGE),
             conversation_id=conversation.id,
             role=MessageRole.HUMAN,
             message_type=MessageType.TEXT,
-            content=TextContent(text=message_text).model_dump(),
+            content=message_content.model_dump(mode="json"),
             created_at=now,
         )
 
@@ -107,6 +109,7 @@ class ChatService:
         3. Route message processing by conversation mode.
         4. Commit the database session.
         """
+
         LOG.info(
             f"Accepting message from user_id={user_id} with message_uuid={message_uuid} message_type={message_type} message_content={message_content}"
         )
@@ -141,31 +144,17 @@ class ChatService:
         # Route processing by conversation mode.
         match conversation.mode:
             case ConversationMode.AI:
-                # AI mode.
-                # 如果捕获【人工服务】关键词，触发人工服务请求。
-                # if (
-                #     message_type == MessageType.TEXT
-                #     and "人工服务" in message_content.get("text")
-                # ):
-                #     await self._handoff_service.request_handoff(conversation)
-                #     await self.insert_system_message(
-                #         conversation=conversation,
-                #         message_text=TEMPLATE_HUMAN_HANDOFF_REQUESTED,
-                #         notify_user=True,
-                #     )
-                #     return "handoff"
-
-                # Get a conversation turn:
-                #   1. no active turn -> create a new turn
-                #   2. a RUNNING turn exists -> the AI is replying; the user interjected
-                #   3. a COLLECTING turn exists -> inside the debounce window
+                # 获取一个活的会话轮次(只有 AI 模式才会有轮次这个概念):
+                #   1. 没有活的会话轮次 -> 创建一个新的轮次
+                #   2. 有一个 RUNNING 状态的轮次 -> AI 正在回复; 用户插话
+                #   3. 有一个 COLLECTING 状态的轮次 -> 在防抖窗口内
                 turn = await self._ensure_turn(conversation)
                 LOG.debug(f"Ensured turn {turn}")
 
                 self._append_message_to_turn(turn, new_message)
 
             case ConversationMode.QUEUED | ConversationMode.HUMAN:
-                # Human mode.
+                # 通知客服端有新消息, 用户端前端绑定了联动，不用通知
                 await post_notification(
                     db_session=self._db,
                     conversation=conversation,
@@ -263,7 +252,6 @@ class ChatService:
         turn = ConversationTurn(
             conversation_id=conversation.id,
             status=TurnStatus.COLLECTING,
-            revision=0,
         )
 
         self._db.add(turn)

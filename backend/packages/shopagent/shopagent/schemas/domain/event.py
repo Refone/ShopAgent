@@ -1,13 +1,23 @@
+from typing import Any
+
 from pydantic import BaseModel, Field
 
-from shopagent.schemas.domain.message import MessageContent
 from shopagent.schemas.enums import ConversationMode, MessageRole, MessageType
 
 
 class RealtimeEventData(BaseModel):
     """
-    事实事件通知数据基类
+    实时事件通知数据基类
     """
+
+
+class NewHandoffEventData(RealtimeEventData):
+    """
+    新的人工服务请求事件通知数据
+    """
+
+    conversation_uuid: str = Field(..., description="会话 UUID")
+    handoff_summary: str = Field(..., description="交接摘要")
 
 
 class NewMessageEventData(RealtimeEventData):
@@ -24,5 +34,5 @@ class NewMessageEventData(RealtimeEventData):
     conversation_uuid: str = Field(..., description="会话 UUID")
     role: MessageRole = Field(..., description="消息角色")
     message_type: MessageType = Field(..., description="消息类型")
-    content: MessageContent = Field(..., description="消息内容")
+    content: dict[str, Any] = Field(..., description="消息内容")
     created_at: str = Field(..., description="消息创建时间")

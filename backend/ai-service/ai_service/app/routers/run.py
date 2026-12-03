@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Request
 
 from ai_service.agent.harness.run.agent_executor import AgentExecutor
-from ai_service.agent.harness.run.parser import build_result
+from ai_service.agent.harness.run.parser import build_result, fallback_handoff_result
 from ai_service.app.dependencies import DBSessionDep
 from shopagent.infra.logger import LOG
 from shopagent.schemas.api.ai_service import AgentRunRequest, AgentRunResponse
@@ -22,9 +22,14 @@ async def start_run_endpoint(
 
     agent_executor = AgentExecutor(db_session=db_session, agent=request.app.state.agent)
 
-    agent_result = await agent_executor.start_run(payload=payload)
+    try:
+        agent_result = await agent_executor.start_run(payload=payload)
 
-    return build_result(
-        revision=payload.turn_revision,
-        agent_result=agent_result,
-    )
+        return build_result(
+            revision=payload.turn_revision,
+            agent_result=agent_result,
+        )
+    except Exception as e:  # noqa
+        # 如果 Agent 执行失败，返回人工接手的结果
+        LOG.error(f"Agent run failed: {e}")
+        return fallback_handoff_result(revision=payload.turn_revision)
