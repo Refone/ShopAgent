@@ -1331,34 +1331,45 @@ def _flush_redis() -> None:
 
 
 def _ensure_database_schema() -> None:
-    _info("同步 customer_service / ai_service / ecommerce 数据表结构 ...")
+    _info("确保数据表存在（只建缺失的表，不修改已有表结构）...")
     try:
         _init_db(create_only=True, capture=True)
     except DeployError as exc:
         raise DeployError("数据表初始化失败，请确认数据库可用。") from exc
 
 
-def reset_schemas() -> bool:
-    """Drop and rebuild every database schema in place from the ORM metadata.
+def _reset_databases() -> None:
+    """Delete every database file and rebuild all schemas from the current sources.
 
-    `shopagent.scripts.init_db` drops and recreates the public schema of all
-    three databases, so tables the ORM no longer knows about disappear as well.
-    E-commerce demo data is then re-seeded. Data volumes and containers are
-    kept.
+    绝对干净的重置：不相信任何现有状态——先停容器并删除数据卷（PostgreSQL /
+    Redis 的数据文件一并删除），再无条件下重建 customer-service / ecommerce-service
+    镜像（init_db 在镜像内执行，镜像必须来自当前源码），由 init_db 删库、建库、
+    建表，最后重灌 ecommerce 演示数据并清空 Redis。
     """
 
     _prepare()
     _require_docker()
-    _ensure_database_infra()
-    if not _image_exists(_SERVICES["ecommerce"].image):
-        _build_service(_SERVICES["ecommerce"])
-    if not _image_exists(_SERVICES["customer"].image):
-        _build_service(_SERVICES["customer"])
 
-    _section("重置数据库")
-    _info("清空 customer_service / ecommerce / ai_service 并重建 ...")
+    ecommerce_was_running = _INFRA.running("app")
+    app_was_running = {
+        service: _APP.running(service) for service in ("ai-service", "customer-service")
+    }
 
-    _info("重建三个数据库的数据表 ...")
+    # 移除 app 侧容器：infra down/up 会重建外部网络，保留旧容器会指向失效网络。
+    _APP("down", "--remove-orphans", check=False)
+
+    _info("删除容器与数据卷（PostgreSQL / Redis 数据文件）...")
+    _INFRA("down", "-v", "--remove-orphans")
+    _INFRA("up", "-d", "postgres", "redis")
+    _wait_postgres_container()
+
+    # 不判断镜像是否存在：重建必须使用当前源码构建的镜像。
+    _info("重建 customer-service 镜像 ...")
+    _build_service(_SERVICES["customer"])
+    _info("重建 ecommerce-service 镜像 ...")
+    _build_service(_SERVICES["ecommerce"])
+
+    _info("从零重建三个数据库 ...")
     _init_db()
 
     _info("写入 ecommerce 演示数据 ...")
@@ -1367,49 +1378,6 @@ def reset_schemas() -> bool:
     # 数据库清空后，Redis 里的事件与订阅状态也一并丢弃
     _info("清空 Redis 事件与订阅状态 ...")
     _flush_redis()
-
-    _ok("数据库已重置")
-    return True
-
-
-def reset_all_databases(assume_yes: bool = False) -> bool:
-    """Reset databases."""
-
-    _prepare()
-    _require_docker()
-
-    _section("重置全部数据库")
-    _warn(
-        "该操作会删除 PostgreSQL 数据卷（customer_service / ecommerce / "
-        "ai_service）和 Redis 数据，且不可恢复。"
-    )
-    if not _confirm("确认继续吗？", assume_yes):
-        _info("已取消数据库重置")
-        return False
-
-    ecommerce_was_running = _INFRA.running("app")
-    app_was_running = {
-        service: _APP.running(service) for service in ("ai-service", "customer-service")
-    }
-    # 移除 app 侧容器：infra down/up 会重建外部网络，保留旧容器会指向失效网络。
-    _APP("down", "--remove-orphans", check=False)
-
-    _info("删除数据卷并重建基础设施 ...")
-    _INFRA("down", "-v", "--remove-orphans")
-    _INFRA("up", "-d", "postgres", "redis")
-    _wait_postgres_container()
-
-    if not _image_exists(_SERVICES["customer"].image):
-        _build_service(_SERVICES["customer"])
-    _info("重建三个数据库的数据表 ...")
-    _init_db()
-
-    if not _image_exists(_SERVICES["ecommerce"].image):
-        _build_service(_SERVICES["ecommerce"])
-    _info("写入 ecommerce 演示数据 ...")
-    _seed_ecommerce()
-    _flush_redis()
-    _ok("全部数据库已重置")
 
     if ecommerce_was_running:
         _info("恢复重置前正在运行的 ecommerce-service ...")
@@ -1420,6 +1388,40 @@ def reset_all_databases(assume_yes: bool = False) -> bool:
     if app_was_running["customer-service"]:
         _info("恢复重置前正在运行的 customer-service ...")
         _deploy_service(_SERVICES["customer"])
+
+
+def reset_schemas() -> bool:
+    """Reset every database from scratch (TUI Reset DB action).
+
+    Containers, volumes, images and schemas are all rebuilt unconditionally,
+    so a reset never reuses stale schema or stale code.
+    """
+
+    _section("重置数据库")
+    _warn(
+        "该操作会删除 PostgreSQL 数据卷（customer_service / ecommerce / "
+        "ai_service）和 Redis 数据，且不可恢复。"
+    )
+    _reset_databases()
+    _ok("数据库已重置")
+    return True
+
+
+def reset_all_databases(assume_yes: bool = False) -> bool:
+    """Reset databases."""
+
+    _prepare()
+    _section("重置全部数据库")
+    _warn(
+        "该操作会删除 PostgreSQL 数据卷（customer_service / ecommerce / "
+        "ai_service）和 Redis 数据，且不可恢复。"
+    )
+    if not _confirm("确认继续吗？", assume_yes):
+        _info("已取消数据库重置")
+        return False
+
+    _reset_databases()
+    _ok("全部数据库已重置")
     return True
 
 
