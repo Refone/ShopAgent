@@ -136,6 +136,16 @@ class Settings(BaseSettings):
         3, description="Maximum number of attempts for LLM to produce valid output."
     )
 
+    # Jev (TypeSafe judge model)
+    jevmodel_api_key: str = Field("", description="Jev model API key.")
+    jevmodel_base_url: str = Field(
+        "https://jevmodel.org", description="Jev model API root, without '/v1'."
+    )
+    jev_model: str = Field("jev-latest", description="Jev model name.")
+    jev_timeout_seconds: float = Field(
+        5.0, description="Jev request timeout in seconds."
+    )
+
     # Agent run budget
     agent_max_steps: int = Field(
         20,
