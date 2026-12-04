@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
+from ai_service.agent.harness.validator.grounding import is_reply_grounded
 from shopagent.schemas.domain.message import Choice, MessageObjectType
 from shopagent.schemas.enums import ReplyType
 from shopagent.schemas.orm.ai_service import AgentToolCall
@@ -44,6 +45,12 @@ class Validator:
 
         if ReplyType.ANSWER == reply_type:
             """有可能是用户读【写】任务，处理后的结果"""
+            # 3.1 Jev 事实校验：回复中的业务事实必须来自工具结果
+            if not await is_reply_grounded(agent_output.reply_text, all_tool_calls):
+                raise InvalidAgentOutputError(
+                    "回复中包含工具结果无法支撑的业务事实，"
+                    "请先调用工具核实，或只基于已有工具结果作答。"
+                )
 
         # 3.2 校验回复类型是转人工请求（REQUEST_HANDOFF）
         if ReplyType.REQUEST_HANDOFF == reply_type:
