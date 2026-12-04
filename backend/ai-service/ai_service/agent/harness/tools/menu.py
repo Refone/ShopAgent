@@ -11,6 +11,7 @@ from ai_service.agent.harness.tools.core.business import (
     list_products,
     search_products,
 )
+from ai_service.agent.harness.tools.core.rag import search_knowledge
 
 
 class ToolCategory(StrEnum):
@@ -53,6 +54,7 @@ class ToolMenu:
 # 实例对象
 TOOL_MENU = ToolMenu(
     [
+        # BUSINESS 领域
         (search_products, ToolCategory.BUSINESS),
         (get_product, ToolCategory.BUSINESS),
         (list_orders, ToolCategory.BUSINESS),
@@ -60,5 +62,7 @@ TOOL_MENU = ToolMenu(
         (get_logistics, ToolCategory.BUSINESS),
         (list_after_sales, ToolCategory.BUSINESS),
         (list_products, ToolCategory.BUSINESS),
+        # RAG 领域
+        (search_knowledge, ToolCategory.KNOWLEDGE),
     ]
 )
