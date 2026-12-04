@@ -11,6 +11,7 @@ from ai_service.agent.harness.tools.core.business import (
     list_products,
     search_products,
 )
+from ai_service.agent.harness.tools.core.guidance import expand_tools
 from ai_service.agent.harness.tools.core.rag import search_knowledge
 
 
@@ -64,5 +65,7 @@ TOOL_MENU = ToolMenu(
         (list_products, ToolCategory.BUSINESS),
         # RAG 领域
         (search_knowledge, ToolCategory.KNOWLEDGE),
+        # GUIDANCE 领域
+        (expand_tools, ToolCategory.GUIDANCE),
     ]
 )

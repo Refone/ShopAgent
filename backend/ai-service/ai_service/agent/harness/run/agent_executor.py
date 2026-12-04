@@ -1,5 +1,6 @@
 import asyncio
 import time
+from dataclasses import replace
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -12,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ai_service.agent.harness.run.context import AgentRunContext
 from ai_service.agent.harness.run.parser import build_messages
 from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
+from ai_service.agent.harness.tools.tool_router import select_candidate_tools
 from ai_service.agent.harness.validator.validator import (
     InvalidAgentOutputError,
     Validator,
@@ -161,6 +163,10 @@ class AgentExecutor:
 
         # 构建 LangChain 标准消息对象
         messages = build_messages(payload)
+
+        # Jev 意图路由：在模型调用前圈定本轮候选工具（渐进式披露）
+        candidate_tools = await select_candidate_tools(messages)
+        context = replace(context, candidate_tools=candidate_tools)
 
         # 构建 config
         usage_callback = UsageMetadataCallbackHandler()
