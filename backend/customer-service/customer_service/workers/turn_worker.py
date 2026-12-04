@@ -146,7 +146,9 @@ class TurnWorker(BaseWorker):
 
                 # AI 结果指示需要人工接手
                 if ai_result.reply_type == ReplyType.REQUEST_HANDOFF:
-                    await HandoffService(session).request_handoff(conversation)
+                    await HandoffService(session).request_handoff(
+                        conversation, summary=ai_result.handoff_summary
+                    )
 
                 # 发送实时通知给用户，前端能实时显示 AI 回复。
                 await post_notification(
@@ -186,7 +188,7 @@ class TurnWorker(BaseWorker):
 
             except Exception as e:  # noqa: BLE001
                 # 其余任何失败(AI 调用失败、数据异常、未知错误): 统一兜底转人工
-                LOG.exception(f"Turn {turn_id} failed: {e}")
+                LOG.warning(f"Turn {turn_id} failed: {e}")
                 try:
                     await session.rollback()
                 except BaseException:  # noqa
@@ -400,7 +402,9 @@ class TurnWorker(BaseWorker):
                 await session.commit()
                 return
 
-            await HandoffService(session).request_handoff(conversation)
+            await HandoffService(session).request_handoff(
+                conversation, summary="AI 出现异常，降级为人工服务"
+            )
             await ChatService(session).insert_system_message(
                 conversation,
                 TURN_WORKER_FALLBACK,

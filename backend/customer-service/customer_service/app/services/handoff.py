@@ -123,7 +123,11 @@ class HandoffService:
 
         return conversation
 
-    async def request_handoff(self, conversation: Conversation) -> None:
+    async def request_handoff(
+        self,
+        conversation: Conversation,
+        summary: str,
+    ) -> None:
         now = get_utcnow()
 
         conversation.mode = ConversationMode.QUEUED
@@ -145,6 +149,7 @@ class HandoffService:
         handoff = Handoff(
             conversation_id=conversation.id,
             user_id=conversation.user_id,
+            summary=summary,
             status=HandoffStatus.WAITING,
             staff_id=None,
             created_at=now,

@@ -2,6 +2,7 @@
 
 import pydantic
 import redis
+import sqlalchemy
 from sqlalchemy import select
 
 from customer_service.workers.base import BaseWorker
@@ -95,5 +96,12 @@ class EventWorker(BaseWorker):
 
             except redis.RedisError as e:
                 LOG.error(f"Failed to publish event {event.id}: {e}")
+                await session.rollback()
+                return False
+
+            except sqlalchemy.exc.SQLAlchemyError as e:
+                LOG.warning(
+                    f"Database error while processing event {event.id if hasattr(event, 'id') else 'N/A'}: {e}"
+                )
                 await session.rollback()
                 return False

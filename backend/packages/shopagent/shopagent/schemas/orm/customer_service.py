@@ -8,6 +8,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -271,6 +272,7 @@ class Handoff(CSOrmBase):
         index=True,
     )
     user_id: Mapped[str] = mapped_column(String(40), index=True)
+    summary: Mapped[str] = mapped_column(Text)
     status: Mapped[HandoffStatus] = mapped_column(
         String(20), default=HandoffStatus.WAITING, index=True
     )
