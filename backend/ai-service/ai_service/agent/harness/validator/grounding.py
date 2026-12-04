@@ -3,6 +3,7 @@ from collections.abc import Sequence
 
 from typesafe_sdk import Noul
 
+from ai_service.agent.harness.tools.menu import TOOL_MENU, ToolCategory
 from ai_service.agent.llm.jev import create_jev_client
 from shopagent.infra.logger import LOG
 from shopagent.schemas.orm.ai_service import AgentToolCall
@@ -21,9 +22,11 @@ async def is_reply_grounded(
 
     :return: False if Jev judges the reply as ungrounded; True otherwise (including Jev failure)
     """
+    # 过滤掉 GUIDANCE 类型的工具调用结果，只保留其他类型的工具调用结果
     tool_results = [
         {"tool": call.tool_name, "arguments": call.arguments, "result": call.result}
         for call in tool_calls
+        if TOOL_MENU.get_tool_category(call.tool_name) is not ToolCategory.GUIDANCE
     ]
     # tool_results 示例数据:
     # [

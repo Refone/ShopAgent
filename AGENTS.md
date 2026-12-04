@@ -44,6 +44,8 @@
 
   `Assisted-by: GitHub Copilot (Claude Sonnet 4.5)`
 
+- 不要添加 `Co-authored-by` trailer。
+
 ## 关于文档
 
 - 以下文档中的内容与工程无关，避免从中寻找信息。

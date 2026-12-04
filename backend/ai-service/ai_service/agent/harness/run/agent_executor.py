@@ -10,6 +10,7 @@ from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.errors import GraphRecursionError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ai_service.agent.harness.prompt.system_prompt import PROMPT_VERSION
 from ai_service.agent.harness.run.context import AgentRunContext
 from ai_service.agent.harness.run.parser import build_messages
 from ai_service.agent.harness.run.structured_output import AgentStructuredOutput
@@ -92,8 +93,8 @@ class AgentExecutor:
         agent_trace = AgentTrace(
             conversation_id=payload.conversation_id,
             status=AgentTraceStatus.RUNNING,
-            model_name="fixme",  # FIXME
-            prompt_version=0,  # FIXME
+            model_name=self._settings.llm_model,
+            prompt_version=PROMPT_VERSION,
         )
 
         self._db.add(agent_trace)

@@ -22,7 +22,7 @@ class ToolCategory(StrEnum):
 
     BUSINESS = "BUSINESS"  # 业务类型工具
     KNOWLEDGE = "KNOWLEDGE"  # 知识检索类型工具
-    GUIDANCE = "GUIDANCE"  # 引导类型工具(load_skill)
+    GUIDANCE = "GUIDANCE"  # 引导类型工具
 
 
 class ToolMenu:

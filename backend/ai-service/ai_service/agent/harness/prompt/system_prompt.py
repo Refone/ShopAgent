@@ -1,5 +1,7 @@
 from ai_service.agent.harness.rules.page_action import PAGE_ACTION_MENU
 
+PROMPT_VERSION = "0.1.0"
+
 BASE_PROMPT = """你是电商平台的只读智能客服。
 
 一、职责与边界
