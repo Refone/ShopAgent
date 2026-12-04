@@ -82,29 +82,51 @@ async def create_tables(engine: AsyncEngine, metadata: MetaData) -> None:
         await conn.run_sync(metadata.create_all)
 
 
-async def reset_cs_database() -> None:
-    await recreate_database(get_settings().customer_database_url)
+async def recreate_schema(engine: AsyncEngine, database_name: str) -> None:
+    """Drop and recreate the public schema of one database.
+
+    Lightweight reset: the database itself and its other schemas are kept.
+    """
+
+    async with engine.begin() as conn:
+        print(f"正在清空 {database_name} 的 public schema...")
+        # 直接重建 public schema，避免旧表遗留的外键依赖导致 drop_all 删除顺序出错
+        await conn.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
+
+
+async def reset_cs_database(schema_only: bool = False) -> None:
+    if schema_only:
+        await recreate_schema(CS_DB_ENGINE, "customer_service")
+    else:
+        await recreate_database(get_settings().customer_database_url)
     print("正在创建 customer_service 数据库表...")
     await create_tables(CS_DB_ENGINE, CSOrmBase.metadata)
 
 
-async def reset_ai_database() -> None:
+async def reset_ai_database(schema_only: bool = False) -> None:
     from shopagent.infra.pgsql import AI_DB_ENGINE
     from shopagent.schemas.orm.ai_service import AIOrmBase
 
-    await recreate_database(get_settings().ai_database_url)
-    # 知识库检索依赖 pgvector；删库会级联删除扩展，需重新创建
+    if schema_only:
+        await recreate_schema(AI_DB_ENGINE, "ai_service")
+    else:
+        await recreate_database(get_settings().ai_database_url)
+    # 知识库检索依赖 pgvector；DROP SCHEMA 会级联删除扩展，需重新创建
     async with AI_DB_ENGINE.begin() as conn:
         await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     print("正在创建 ai_service 数据库表...")
     await create_tables(AI_DB_ENGINE, AIOrmBase.metadata)
 
 
-async def reset_ecommerce_database() -> None:
+async def reset_ecommerce_database(schema_only: bool = False) -> None:
     from shopagent.infra.pgsql import ECOMMERCE_DB_ENGINE
     from shopagent.schemas.orm.ecommerce_service import ECOrmBase
 
-    await recreate_database(get_settings().ecommerce_database_url)
+    if schema_only:
+        await recreate_schema(ECOMMERCE_DB_ENGINE, "ecommerce")
+    else:
+        await recreate_database(get_settings().ecommerce_database_url)
     print("正在创建 ecommerce 数据库表...")
     await create_tables(ECOMMERCE_DB_ENGINE, ECOrmBase.metadata)
 
@@ -134,10 +156,16 @@ async def create_only_schema() -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="重置项目中所有数据库")
     parser.add_argument("-y", "--yes", action="store_true", help="跳过确认提示")
-    parser.add_argument(
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
         "--create-only",
         action="store_true",
         help="只创建/更新数据表，不清空现有数据（部署时使用）",
+    )
+    group.add_argument(
+        "--schema-only",
+        action="store_true",
+        help="只重建 public schema，保留数据库本身与其它 schema",
     )
     args = parser.parse_args()
 
@@ -150,9 +178,9 @@ if __name__ == "__main__":
     }:
         print("已取消数据库重置")
     else:
-        asyncio.run(reset_cs_database())
+        asyncio.run(reset_cs_database(schema_only=args.schema_only))
         print("customer_service 数据库重置完成")
-        asyncio.run(reset_ai_database())
+        asyncio.run(reset_ai_database(schema_only=args.schema_only))
         print("ai_service 数据库重置完成")
-        asyncio.run(reset_ecommerce_database())
+        asyncio.run(reset_ecommerce_database(schema_only=args.schema_only))
         print("ecommerce 数据库重置完成")

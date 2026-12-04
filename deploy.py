@@ -346,7 +346,7 @@ _SPECS = (
 )
 _SPEC_BY_KEY = {spec.key: spec for spec in _SPECS}
 
-# Status 页 X: Reset DB 的任务目标（不是服务行，仅用于任务状态与日志）
+# Status 页 Z: Reset DB / X: Rebuild DB 的任务目标（不是服务行，仅用于任务状态与日志）
 _DB_TARGET = _Target("database", "database", "database")
 
 _DEPLOY_ORDER = (
@@ -1285,7 +1285,12 @@ def _ensure_database_infra() -> None:
     _wait_postgres_container()
 
 
-def _init_db(*, create_only: bool = False, capture: bool = False) -> None:
+def _init_db(
+    *,
+    create_only: bool = False,
+    schema_only: bool = False,
+    capture: bool = False,
+) -> None:
     """Run the shared ORM schema initializer inside customer-service."""
 
     args = [
@@ -1301,6 +1306,8 @@ def _init_db(*, create_only: bool = False, capture: bool = False) -> None:
     ]
     if create_only:
         args.append("--create-only")
+    if schema_only:
+        args.append("--schema-only")
     _APP(*args, capture=capture, announce=not capture)
 
 
@@ -1391,19 +1398,46 @@ def _reset_databases() -> None:
 
 
 def reset_schemas() -> bool:
-    """Reset every database from scratch (TUI Reset DB action).
+    """Z: rebuild every public schema in place, keeping volumes and containers.
 
-    Containers, volumes, images and schemas are all rebuilt unconditionally,
-    so a reset never reuses stale schema or stale code.
+    Lightweight reset: containers and data volumes are kept; only the ORM
+    tables are rebuilt from the current customer-service image, then the
+    e-commerce demo data is re-seeded and Redis is flushed.
     """
 
+    _prepare()
+    _require_docker()
+    _ensure_database_infra()
+    if not _image_exists(_SERVICES["ecommerce"].image):
+        _build_service(_SERVICES["ecommerce"])
+    if not _image_exists(_SERVICES["customer"].image):
+        _build_service(_SERVICES["customer"])
+
     _section("重置数据库")
+    _info("清空 customer_service / ecommerce / ai_service 的 public schema 并重建 ...")
+    _init_db(schema_only=True)
+
+    _info("写入 ecommerce 演示数据 ...")
+    _seed_ecommerce()
+
+    # 数据库清空后，Redis 里的事件与订阅状态也一并丢弃
+    _info("清空 Redis 事件与订阅状态 ...")
+    _flush_redis()
+
+    _ok("数据库已重置")
+    return True
+
+
+def rebuild_schemas() -> bool:
+    """X: delete volumes and rebuild every database from the current sources."""
+
+    _section("重建数据库")
     _warn(
         "该操作会删除 PostgreSQL 数据卷（customer_service / ecommerce / "
         "ai_service）和 Redis 数据，且不可恢复。"
     )
     _reset_databases()
-    _ok("数据库已重置")
+    _ok("数据库已重建")
     return True
 
 
@@ -3023,10 +3057,11 @@ class _Tui:
         if row_ready:
             options.append(("S", ":Stop", None))
         if not any(self.runner.has_row(key) for key in _STOP_ORDER):
-            options.append(("Z", ":Stop All", None))
+            options.append(("T", ":Stop All", None))
         options.append(("L", ":Log", None))
         if not self.runner.has_row(_DB_TARGET.key):
-            options.append(("X", ":Reset DB", None))
+            options.append(("Z", ":Reset DB", None))
+            options.append(("X", ":Rebuild DB", None))
         if self.runner.busy():
             options.append(("K", ":Cancel", None))
         return options
@@ -3675,12 +3710,14 @@ class _Tui:
             self._refresh_all()
         elif name == "s":
             self._stop_selected()
-        elif name == "z":
+        elif name == "t":
             self._stop_all()
+        elif name == "z":
+            self._reset_database()
         elif name == "l":
             self._open_log(_SPECS[self.sel])
         elif name == "x":
-            self._reset_database()
+            self._rebuild_database()
         elif name == "k":
             self._cancel()
 
@@ -3759,7 +3796,7 @@ class _Tui:
         self.flash(f"Refresh All: {len(jobs)} tasks queued.")
 
     def _stop_all(self) -> None:
-        """Z: stop every service and remove their containers."""
+        """T: stop every service and remove their containers."""
 
         if any(self.runner.has_row(key) for key in _STOP_ORDER):
             self.flash("Some services still have pending tasks. Wait or press K.")
@@ -3772,10 +3809,10 @@ class _Tui:
         self.flash(f"Stop All: {len(jobs)} tasks queued.")
 
     def _reset_database(self) -> None:
-        """X: drop and rebuild every database schema from the ORM metadata."""
+        """Z: rebuild every public schema in place, keeping containers and volumes."""
 
         if self.runner.has_row(_DB_TARGET.key):
-            self.flash("Reset DB is already pending.")
+            self.flash("Database task is already pending.")
             return
 
         def start() -> None:
@@ -3787,12 +3824,40 @@ class _Tui:
         self.modal = _confirm_modal(
             "Reset DB",
             [
-                f"Drop and rebuild: {customer_db}, ecommerce, ai_service.",
+                f"Drop and rebuild the public schema: {customer_db}, ecommerce, ai_service.",
+                "Containers and data volumes are kept.",
                 "E-commerce demo data is re-seeded and Redis is flushed.",
                 "",
                 "All current data will be lost. This cannot be undone.",
             ],
             "Y: Reset   N / Esc: Cancel",
+            start,
+            danger=True,
+        )
+
+    def _rebuild_database(self) -> None:
+        """X: delete volumes, rebuild images and rebuild all databases."""
+
+        if self.runner.has_row(_DB_TARGET.key):
+            self.flash("Database task is already pending.")
+            return
+
+        def start() -> None:
+            job = _Job(_DB_TARGET, "Rebuild DB", "Rebuilding", rebuild_schemas)
+            self.runner.submit([job])
+            self.flash("Rebuild DB: task queued.")
+
+        customer_db = env("CUSTOMER_SERVICE_DB", "customer_service")
+        self.modal = _confirm_modal(
+            "Rebuild DB",
+            [
+                f"Delete volumes and rebuild: {customer_db}, ecommerce, ai_service.",
+                "Customer / ecommerce images are rebuilt from the current sources.",
+                "E-commerce demo data is re-seeded and Redis is flushed.",
+                "",
+                "All current data will be lost. This cannot be undone.",
+            ],
+            "Y: Rebuild   N / Esc: Cancel",
             start,
             danger=True,
         )
