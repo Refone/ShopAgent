@@ -11,6 +11,8 @@ members = [
 
 [dependency-groups]
 dev = [
+    "pillow>=13.0.0",
     "pytest>=9.1.1",
+    "rich>=15.0.0",
     "ruff==0.17.6",
 ]
