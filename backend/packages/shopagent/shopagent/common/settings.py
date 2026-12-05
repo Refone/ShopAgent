@@ -6,8 +6,22 @@ from urllib.parse import quote
 from pydantic import BeforeValidator, Field, computed_field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# 仓库根目录：backend/packages/shopagent/shopagent/common/settings.py 向上 5 层
-PROJECT_ROOT = Path(__file__).resolve().parents[5]
+
+def _detect_project_root() -> Path:
+    """Locate the project top-level directory for both repo and container layouts."""
+
+    settings_file = Path(__file__).resolve()
+    # 本地仓库：<repo>/backend/packages/shopagent/shopagent/common/settings.py，
+    # 向上 5 层即仓库根；Docker 镜像把 backend/ 的内容铺平到
+    # /app/packages/shopagent/shopagent/common/settings.py，同样的层级会落到
+    # 镜像根 /，此时项目根就是 /app（向上 4 层）。
+    repo_root = settings_file.parents[5]
+    if (repo_root / "backend").is_dir():
+        return repo_root
+    return settings_file.parents[4]
+
+
+PROJECT_ROOT = _detect_project_root()
 ENV_FILE = PROJECT_ROOT / ".env"
 
 LogLevel = Annotated[
@@ -148,9 +162,11 @@ class Settings(BaseSettings):
 
     # Agent run budget
     agent_max_steps: int = Field(
-        20,
+        48,
         description=(
-            "Maximum LangGraph steps for one agent run. "
+            "Maximum LangGraph supersteps for one agent run. "
+            "Each tool round costs about 4 supersteps: model + two tool-call-limit "
+            "middleware nodes + tools, so 48 allows roughly 11 tool rounds. "
             "The langgraph default (10007) is effectively unlimited."
         ),
     )

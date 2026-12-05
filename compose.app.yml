@@ -51,6 +51,9 @@ services:
       USER_FRONTEND_PORT: ${USER_FRONTEND_PORT:-18100}
       ADMIN_FRONTEND_HOST: ${ADMIN_FRONTEND_HOST:-127.0.0.1}
       ADMIN_FRONTEND_PORT: ${ADMIN_FRONTEND_PORT:-18101}
+    volumes:
+      # 业务日志目录：容器内项目根 /app/var/logs ↔ 仓库 var/logs
+      - ./var/logs:/app/var/logs
     healthcheck:
       test:
         [
@@ -93,12 +96,21 @@ services:
       ECOMMERCE_SERVICE_DB: ${ECOMMERCE_SERVICE_DB:-ecommerce}
       REDIS_HOST: ecommerce-redis
       REDIS_PORT: "6379"
+      # ai-service 通过容器网络访问 ecommerce-service（容器内端口固定 8001）
+      ECOMMERCE_SERVICE_HOST: ecommerce-app
+      ECOMMERCE_SERVICE_PORT: "8001"
+      # Jev 辅助判定：未注入 key 时会降级（路由退化为全量工具、跳过事实校验）
+      JEVMODEL_API_KEY: ${JEVMODEL_API_KEY:-}
+      JEVMODEL_BASE_URL: ${JEVMODEL_BASE_URL:-https://jevmodel.org/v1}
       # ai-service 启动时创建 ChatDeepSeek，必须从 .env 注入 LLM 配置
       LLM_MODEL: ${LLM_MODEL:-deepseek-flash}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-60}
       LLM_THINKING_MODE: ${LLM_THINKING_MODE:-False}
+    volumes:
+      # 业务日志目录：容器内项目根 /app/var/logs ↔ 仓库 var/logs
+      - ./var/logs:/app/var/logs
     healthcheck:
       test:
         [

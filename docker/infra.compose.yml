@@ -65,6 +65,7 @@ services:
       redis:
         condition: service_healthy
     environment:
+      APP_NAME: ecommerce-service
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
       POSTGRES_USER: ${POSTGRES_USER:-customer_service}
@@ -76,6 +77,9 @@ services:
       USER_FRONTEND_PORT: ${USER_FRONTEND_PORT:-18100}
       ADMIN_FRONTEND_HOST: ${ADMIN_FRONTEND_HOST:-127.0.0.1}
       ADMIN_FRONTEND_PORT: ${ADMIN_FRONTEND_PORT:-18101}
+    volumes:
+      # 业务日志目录：容器内项目根 /app/var/logs ↔ 仓库 var/logs
+      - ../var/logs:/app/var/logs
     healthcheck:
       test:
         [
