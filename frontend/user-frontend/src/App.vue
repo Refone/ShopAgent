@@ -528,7 +528,7 @@ watch(route, loadPage);
   <div class="app-shell">
     <header class="topbar">
       <button class="brand" @click="navigate('/mall')">
-        <span>丰收里</span> 商城
+        <span>JoJa</span> 商城
       </button>
       <nav aria-label="主导航">
         <button

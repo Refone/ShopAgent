@@ -153,7 +153,7 @@ button:disabled {
   background: var(--cyan);
   box-shadow: 0 0 28px rgba(82, 226, 239, 0.24);
   font-family: "Noto Sans SC", sans-serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 nav {

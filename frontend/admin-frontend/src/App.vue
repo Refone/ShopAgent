@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
   <div class="admin-shell">
     <header class="topbar">
       <div class="logo">
-        <span>丰收里</span>
+        <span>JoJa</span>
         <div><strong>客服后台</strong><small>CONTROL CENTER</small></div>
       </div>
       <nav aria-label="后台主导航">
