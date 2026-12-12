@@ -60,9 +60,11 @@ ShopAgent
 │   ├── user-frontend       # 用户前端
 │   └── admin-frontend      # 管理员前端
 ├── assets                  # 应用截图
-├── docker                  # 镜像与基础设施编排
+├── docker                  # 镜像与编排文件
+│   ├── compose.app.yml     # 应用侧服务编排
+│   ├── compose.infra.yml   # 基础设施编排
+│   └── *.Dockerfile        # 组件镜像
 ├── test                    # 端到端测试
-├── compose.app.yml         # 应用侧服务编排
 └── deploy.py               # 一键部署脚本
 ```
 

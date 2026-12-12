@@ -1,9 +1,9 @@
 # 全项目基础设施：PostgreSQL（承载 3 个业务库）+ Redis + ecommerce-service。
 # 环境变量统一放在仓库顶层 .env，启动时需显式指定：
-#   docker compose --env-file ../.env -f docker/infra.compose.yml up -d
+#   docker compose --env-file .env -f docker/compose.infra.yml up -d
 #
 # 项目名保留 ecommerce-customer-service：customer-service / ai-service 的
-# compose.app.yml 通过 external 网络 ecommerce-customer-service_default 接入。
+# docker/compose.app.yml 通过 external 网络 ecommerce-customer-service_default 接入。
 name: ecommerce-customer-service
 
 services:

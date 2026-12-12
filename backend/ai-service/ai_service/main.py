@@ -1,7 +1,8 @@
 """AI Service 本地开发入口。
 
-生产部署由 Docker（docker/shopagent.Dockerfile + compose.app.yml）承担，
-见 deploy.py。手动运行时先 `uv sync --dev` 再 `python -m ai_service.main`。
+生产部署由 Docker（docker/ai-service.Dockerfile +
+docker/compose.app.yml）承担，见 deploy.py。
+手动运行时先 `uv sync --dev` 再 `python -m ai_service.main`。
 """
 
 if __name__ == "__main__":

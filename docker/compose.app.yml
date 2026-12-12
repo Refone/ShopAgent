@@ -3,11 +3,11 @@
 # 两个组件镜像：customer-service（web 应用，内置 turn / event worker 随
 # FastAPI lifespan 启动）与 ai-service（deploy.py 构建，Dockerfile 见
 # docker/<component>.Dockerfile，依赖共享基础镜像 shopagent/backend-base）。
-# PostgreSQL / Redis 复用 docker/infra.compose.yml 的容器，
+# PostgreSQL / Redis 复用 docker/compose.infra.yml 的容器，
 # 通过 external 网络连接；因此需要先启动 infra 项目
 # （deploy.py 会自动处理）。
-# 环境变量统一来自仓库顶层 .env，启动时显式指定：
-# docker compose --env-file ../.env up -d
+# 环境变量统一来自仓库顶层 .env，在仓库根目录启动时显式指定：
+# docker compose --env-file .env -f docker/compose.app.yml up -d
 name: shopagent-app
 
 services:
@@ -55,7 +55,7 @@ services:
       ADMIN_FRONTEND_PORT: ${ADMIN_FRONTEND_PORT:-18101}
     volumes:
       # 业务日志目录：容器内项目根 /app/var/logs ↔ 仓库 var/logs
-      - ./var/logs:/app/var/logs
+      - ../var/logs:/app/var/logs
     healthcheck:
       test:
         [
@@ -114,7 +114,7 @@ services:
       LLM_THINKING_MODE: ${LLM_THINKING_MODE:-False}
     volumes:
       # 业务日志目录：容器内项目根 /app/var/logs ↔ 仓库 var/logs
-      - ./var/logs:/app/var/logs
+      - ../var/logs:/app/var/logs
     healthcheck:
       test:
         [

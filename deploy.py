@@ -50,8 +50,8 @@ FRONTEND_DIR = ROOT / "frontend"
 USER_FRONTEND_DIR = FRONTEND_DIR / "user-frontend"
 ADMIN_FRONTEND_DIR = FRONTEND_DIR / "admin-frontend"
 
-COMPOSE_FILE = ROOT / "docker" / "infra.compose.yml"
-APP_COMPOSE_FILE = ROOT / "compose.app.yml"
+INFRA_COMPOSE_FILE = ROOT / "docker" / "compose.infra.yml"
+APP_COMPOSE_FILE = ROOT / "docker" / "compose.app.yml"
 RUN_DIR = ROOT / "var" / "run"
 DEPLOY_LOG_DIR = ROOT / "var" / "logs" / "deploy"
 
@@ -498,7 +498,7 @@ def _validate_config() -> None:
             BACKEND_DIR / service.name / "pyproject.toml"
             for service in _SERVICES.values()
         ),
-        COMPOSE_FILE,
+        INFRA_COMPOSE_FILE,
         APP_COMPOSE_FILE,
         BACKEND_DIR
         / "packages"
@@ -741,7 +741,7 @@ class _ComposeProject:
             _emit(output)
 
 
-_INFRA = _ComposeProject(COMPOSE_FILE)
+_INFRA = _ComposeProject(INFRA_COMPOSE_FILE)
 _APP = _ComposeProject(APP_COMPOSE_FILE)
 
 
@@ -1587,7 +1587,7 @@ def undeploy_all_services(remove_volumes: bool = False) -> bool:
         if app_result.returncode == 0:
             _ok("customer / ai 容器已停止")
         else:
-            _warn("compose.app.yml down 执行失败，请检查 Docker 状态。")
+            _warn("docker/compose.app.yml down 执行失败，请检查 Docker 状态。")
 
         down_args = ["down", "--remove-orphans"]
         if remove_volumes:
@@ -1831,7 +1831,7 @@ def _compose_meta(refresh: bool = False) -> dict[str, tuple[str, str]]:
 
     meta = dict(_COMPOSE_DEFAULTS)
     env_file = ENV_FILE if ENV_FILE.exists() else ENV_EXAMPLE
-    for compose_file, cwd in ((COMPOSE_FILE, ROOT), (APP_COMPOSE_FILE, ROOT)):
+    for compose_file, cwd in ((INFRA_COMPOSE_FILE, ROOT), (APP_COMPOSE_FILE, ROOT)):
         try:
             result = _run(
                 [
@@ -2161,7 +2161,7 @@ def _get_command(item: _Item) -> list[str]:
             "--env-file",
             _rel(env_file),
             "-f",
-            _rel(COMPOSE_FILE),
+            _rel(INFRA_COMPOSE_FILE),
             "build",
             "app",
         ]
