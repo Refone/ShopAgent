@@ -28,6 +28,24 @@
 | :---------------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: |
 | <img src="https://refone.github.io/shopagent-github-page/images/readme/user_mine.png" width="200" alt="我的订单"> | <img src="https://refone.github.io/shopagent-github-page/images/readme/order_detail.png" width="200" alt="订单详情"> | <img src="https://refone.github.io/shopagent-github-page/images/readme/staff_handoff.png" width="200" alt="人工工作台"> | <img src="https://refone.github.io/shopagent-github-page/images/readme/admin.png" width="200" alt="监控指标"> |
 
+## 架构总览
+
+<div align="center">
+
+<a href="https://refone.github.io/shopagent-github-page/">
+  <img src="https://img.shields.io/badge/🔍_查看数据流动展示-→-blue?style=for-the-badge" alt="查看数据流动展示">
+</a>
+
+<img src="assets/archify/shopagent-architecture.svg" alt="架构总览" width="100%">
+
+<br>
+
+</div>
+
+> 📌 Turn Worker 与 Event Worker 是 customer-service 进程内的后台任务（由 FastAPI lifespan 启动），独立轮询数据库，且不直接接收前端请求。
+
+> 📌 Turn Worker 直接调用 AI Service，Event Worker 向 Redis 发布事件；对 Ecommerce 的访问由 AI Service 完成。
+
 ## 项目结构
 
 ```text
@@ -57,67 +75,6 @@ ShopAgent
 - Ecommerce Service：管理商品、订单、物流和售后业务数据；端口：`18001`
 
 - AI Service：负责问题理解、业务查询、知识库读取、回复生成和可靠性检查；端口：`18002`
-
-## 架构总览
-
-```mermaid
-flowchart TB
-    subgraph actors [系统参与者]
-        Customer[普通用户]
-        Agent[人工客服]
-        Admin[系统管理员]
-    end
-
-    subgraph frontend [前端应用]
-        UserFrontend["User Frontend"]
-        AdminFrontend["Admin Frontend"]
-    end
-
-    subgraph backend [后端服务]
-        CustomerService["Customer Service"]
-        EcommerceService["Ecommerce Service"]
-        AiService["AI Service"]
-    end
-
-    subgraph workers [Customer Service 进程内后台 worker]
-        TurnWorker[Turn Worker]
-        EventWorker[Event Worker]
-    end
-
-    subgraph infrastructure [基础设施]
-        CustomerDb[(Customer PostgreSQL)]
-        EcommerceDb[(Ecommerce PostgreSQL)]
-        AiDb[("AI PostgreSQL")]
-        Redis[(Redis Pub/Sub)]
-        LlmApi[LLM API]
-    end
-
-    Customer --> UserFrontend
-    Agent --> AdminFrontend
-    Admin --> AdminFrontend
-
-    UserFrontend --> CustomerService
-    UserFrontend --> EcommerceService
-
-    AdminFrontend --> CustomerService
-    AdminFrontend --> EcommerceService
-    AdminFrontend --> AiService
-
-    AiService -->|"只读 REST + 用户 JWT"| EcommerceService
-
-    CustomerService --> CustomerDb
-    CustomerService -->|"订阅"| Redis
-    EcommerceService --> EcommerceDb
-    AiService --> AiDb
-    AiService --> LlmApi
-
-    TurnWorker -.->|"轮询 / 写回"| CustomerDb
-    TurnWorker --> AiService
-    EventWorker -.->|"轮询 / 写回"| CustomerDb
-    EventWorker -->|"发布事件"| Redis
-```
-
-Turn Worker 与 Event Worker 是 customer-service 进程内的后台任务（由 FastAPI lifespan 启动），独立轮询且不直接接收前端请求。Turn Worker 直接调用 AI Service，Event Worker 向 Redis 发布事件；对 Ecommerce 的访问由 AI Service 完成。
 
 ## 配置与端口
 

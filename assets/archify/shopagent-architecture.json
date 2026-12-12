@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "ShopAgent 架构总览",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "shopagent-architecture.html",
+    "viewBox": [1280, 640]
+  },
+  "components": [
+    {
+      "id": "actor",
+      "type": "external",
+      "label": "系统参与者",
+      "sublabel": "普通用户 · 人工客服 · 系统管理员",
+      "pos": [80, 80],
+      "size": [180, 64]
+    },
+    {
+      "id": "frontend",
+      "type": "frontend",
+      "label": "Frontend Apps",
+      "sublabel": "User Frontend · Admin Frontend",
+      "pos": [505, 80],
+      "size": [300, 64]
+    },
+    {
+      "id": "customer-service",
+      "type": "backend",
+      "label": "Customer Service",
+      "sublabel": "会话 · 工单 · 通知",
+      "tag": "customer_service",
+      "pos": [160, 260],
+      "size": [170, 64]
+    },
+    {
+      "id": "ecommerce-service",
+      "type": "backend",
+      "label": "Ecommerce Service",
+      "sublabel": "商品 · 订单 · 售后",
+      "tag": "ecommerce",
+      "pos": [565, 260],
+      "size": [180, 64]
+    },
+    {
+      "id": "ai-service",
+      "type": "backend",
+      "label": "AI Service",
+      "sublabel": "Agent · 工具 · 校验",
+      "tag": "ai_service",
+      "pos": [960, 260],
+      "size": [160, 64]
+    },
+    {
+      "id": "redis",
+      "type": "messagebus",
+      "label": "Redis",
+      "sublabel": "Pub/Sub",
+      "pos": [60, 460],
+      "size": [150, 64]
+    },
+    {
+      "id": "event-worker",
+      "type": "backend",
+      "label": "Event Worker",
+      "sublabel": "轮询事件 · 发布 Redis",
+      "tag": "进程内",
+      "pos": [260, 460],
+      "size": [150, 64]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "3 个业务库",
+      "pos": [545, 460],
+      "size": [220, 72]
+    },
+    {
+      "id": "turn-worker",
+      "type": "backend",
+      "label": "Turn Worker",
+      "sublabel": "轮询轮次 · 调用 AI",
+      "tag": "进程内",
+      "pos": [860, 460],
+      "size": [150, 64]
+    },
+    {
+      "id": "llm-api",
+      "type": "external",
+      "label": "LLM API",
+      "sublabel": "DeepSeek",
+      "pos": [1060, 460],
+      "size": [150, 64]
+    }
+  ],
+  "connections": [
+    { "id": "actor-frontend", "from": "actor", "to": "frontend" },
+    { "id": "frontend-customer", "from": "frontend", "to": "customer-service" },
+    {
+      "id": "frontend-ecommerce",
+      "from": "frontend",
+      "to": "ecommerce-service",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "frontend-ai",
+      "from": "frontend",
+      "to": "ai-service",
+      "label": "管理员"
+    },
+    {
+      "id": "ai-ecommerce",
+      "from": "ai-service",
+      "to": "ecommerce-service",
+      "label": "只读 REST + 用户 JWT",
+      "labelAt": [800, 282]
+    },
+    { "id": "customer-postgres", "from": "customer-service", "to": "postgres" },
+    {
+      "id": "ecommerce-postgres",
+      "from": "ecommerce-service",
+      "to": "postgres",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    { "id": "ai-postgres", "from": "ai-service", "to": "postgres" },
+    {
+      "id": "customer-redis",
+      "from": "customer-service",
+      "to": "redis",
+      "label": "订阅",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "ai-llm",
+      "from": "ai-service",
+      "to": "llm-api",
+      "label": "调用",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "turn-postgres",
+      "from": "turn-worker",
+      "to": "postgres",
+      "label": "轮询 / 写回",
+      "labelAt": [812.5, 526],
+      "variant": "dashed"
+    },
+    {
+      "id": "turn-ai",
+      "from": "turn-worker",
+      "to": "ai-service",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "event-postgres",
+      "from": "event-worker",
+      "to": "postgres",
+      "label": "轮询 / 写回",
+      "labelAt": [477.5, 516],
+      "variant": "dashed"
+    },
+    {
+      "id": "event-redis",
+      "from": "event-worker",
+      "to": "redis",
+      "label": "发布事件"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "请求入口",
+      "items": [
+        "User Frontend 与 Admin Frontend 统一展示",
+        "管理员额外访问 AI Service 的观测与知识管理接口"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "AI 与后台 worker",
+      "items": [
+        "Turn Worker 轮询 Customer DB 并调用 AI Service",
+        "Event Worker 轮询事件并发布到 Redis",
+        "AI Service 以只读 REST + 用户 JWT 访问 Ecommerce Service"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "数据与外部依赖",
+      "items": [
+        "PostgreSQL 承载 customer_service / ecommerce / ai_service 三个库",
+        "Redis Pub/Sub 承载实时通知",
+        "LLM API 提供回复生成"
+      ]
+    }
+  ]
+}
