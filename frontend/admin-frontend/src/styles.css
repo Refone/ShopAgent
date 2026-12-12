@@ -149,6 +149,30 @@ button:disabled {
   font-size: 10px;
   letter-spacing: 0.18em;
 }
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.reset-system {
+  border: 1px solid rgba(255, 128, 93, 0.45);
+  border-radius: 4px;
+  padding: 7px 12px;
+  color: var(--orange);
+  background: rgba(255, 128, 93, 0.07);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.reset-system:hover:not(:disabled) {
+  border-color: var(--orange);
+  background: rgba(255, 128, 93, 0.15);
+}
+.reset-system:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 .topbar nav {
   display: flex;
   gap: 2px;

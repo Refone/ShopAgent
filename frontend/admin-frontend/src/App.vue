@@ -25,6 +25,7 @@ const selectedRun = ref(null);
 const knowledgeChunks = ref([]);
 const pdfFile = ref(null);
 const uploading = ref(false);
+const resetting = ref(false);
 const metrics = reactive({ service: {}, commerce: {}, ai: {} });
 let realtime;
 
@@ -248,6 +249,21 @@ async function execute(action) {
   }
 }
 
+async function resetSystem() {
+  if (!session.token || resetting.value) return;
+  if (!confirm("确认重置系统？所有演示数据将恢复到初始状态。")) return;
+  resetting.value = true;
+  error.value = "";
+  try {
+    await adminApi.resetSystem(session.token);
+    notice.value = "系统已重置，正在刷新…";
+    setTimeout(() => window.location.reload(), 600);
+  } catch (cause) {
+    error.value = `重置失败：${cause.message}`;
+    resetting.value = false;
+  }
+}
+
 onMounted(authenticate);
 onBeforeUnmount(() => {
   realtime?.close();
@@ -257,9 +273,18 @@ onBeforeUnmount(() => {
 <template>
   <div class="admin-shell">
     <header class="topbar">
-      <div class="logo">
-        <span>JoJa</span>
-        <div><strong>客服后台</strong><small>CONTROL CENTER</small></div>
+      <div class="brand-group">
+        <div class="logo">
+          <span>JoJa</span>
+          <div><strong>客服后台</strong><small>CONTROL CENTER</small></div>
+        </div>
+        <button
+          class="reset-system"
+          :disabled="resetting || !session.token"
+          @click="resetSystem"
+        >
+          {{ resetting ? "重置中…" : "重置系统" }}
+        </button>
       </div>
       <nav aria-label="后台主导航">
         <button

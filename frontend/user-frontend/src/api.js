@@ -70,6 +70,10 @@ export const customerApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
+  resetSystem: (token) =>
+    apiFetch(CUSTOMER_SERVICE_URL, "/api/v1/system/reset", token, {
+      method: "POST",
+    }),
 };
 
 export const commerceApi = {

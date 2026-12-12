@@ -102,6 +102,10 @@ export const adminApi = {
       body: formData,
     });
   },
+  resetSystem: (token) =>
+    apiFetch(CUSTOMER_SERVICE_URL, "/api/v1/system/reset", token, {
+      method: "POST",
+    }),
 };
 
 export function createRealtimeConnection(token, callbacks = {}) {

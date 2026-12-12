@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from customer_service.app.routers import admin, chat, handoff, realtime
+from customer_service.app.routers import admin, chat, handoff, realtime, system
 from customer_service.workers.event_worker import EventWorker
 from customer_service.workers.turn_worker import TurnWorker
 from shopagent.common.settings import get_settings
@@ -48,3 +48,4 @@ app.include_router(chat.router)
 app.include_router(realtime.router)
 app.include_router(handoff.router)
 app.include_router(admin.router)
+app.include_router(system.router)

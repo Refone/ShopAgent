@@ -61,6 +61,7 @@ const chatState = ref("closed");
 const aiProcessingState = ref("idle");
 const aiProcessingMessage = ref("");
 const choiceSending = ref(false);
+const resetting = ref(false);
 const pendingConsult = ref(null);
 const messageList = ref(null);
 const afterSalesPanel = ref(null);
@@ -451,6 +452,21 @@ async function runWrite(action, successMessage, target) {
   }
 }
 
+async function resetSystem() {
+  if (!session.token || resetting.value) return;
+  if (!confirm("确认重置系统？所有演示数据将恢复到初始状态。")) return;
+  resetting.value = true;
+  error.value = "";
+  try {
+    await customerApi.resetSystem(session.token);
+    notice.value = "系统已重置，正在刷新…";
+    setTimeout(() => window.location.reload(), 600);
+  } catch (cause) {
+    error.value = `重置失败：${cause.message}`;
+    resetting.value = false;
+  }
+}
+
 function actionHref(message) {
   return message.content?.page_action?.href;
 }
@@ -527,9 +543,18 @@ watch(route, loadPage);
 <template>
   <div class="app-shell">
     <header class="topbar">
-      <button class="brand" @click="navigate('/mall')">
-        <span>JoJa</span> 商城
-      </button>
+      <div class="brand-group">
+        <button class="brand" @click="navigate('/mall')">
+          <span>JoJa</span> 商城
+        </button>
+        <button
+          class="reset-system"
+          :disabled="resetting || !session.token"
+          @click="resetSystem"
+        >
+          {{ resetting ? "重置中…" : "重置系统" }}
+        </button>
+      </div>
       <nav aria-label="主导航">
         <button
           :class="{ active: path === '/mall' }"
