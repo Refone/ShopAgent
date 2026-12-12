@@ -24,6 +24,8 @@ services:
         "0.0.0.0",
         "--port",
         "8000",
+        "--root-path",
+        "/shopagent/api/customer",
       ]
     ports:
       - "${CUSTOMER_SERVICE_PORT:-18000}:8000"
@@ -80,6 +82,8 @@ services:
         "0.0.0.0",
         "--port",
         "8002",
+        "--root-path",
+        "/shopagent/api/ai",
       ]
     ports:
       - "${AI_SERVICE_PORT:-18002}:8002"

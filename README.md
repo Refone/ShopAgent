@@ -100,6 +100,18 @@ cp .env.example .env
 
 开发服务器和部署预览共用同一个端口，执行部署前需要先停止对应的 `npm run dev`。
 
+## 接口文档
+
+三个 FastAPI 服务经 nginx 反代到同一地址的不同子路径，Swagger UI 地址如下（`<服务器地址>` 替换为实际部署域名或 IP；使用 HTTPS 时同步替换协议）：
+
+| 服务              | Swagger UI                                         |
+| ----------------- | -------------------------------------------------- |
+| Customer Service  | `http://<服务器地址>/shopagent/api/customer/docs`  |
+| Ecommerce Service | `http://<服务器地址>/shopagent/api/ecommerce/docs` |
+| AI Service        | `http://<服务器地址>/shopagent/api/ai/docs`        |
+
+服务启动时通过 uvicorn `--root-path` 注入子路径前缀，Swagger 会从对应的 `/shopagent/api/<service>/openapi.json` 加载接口定义，`Try it out` 请求也会带上前缀。
+
 ## 一键部署
 
 需要本机已安装 Docker（含 Compose v2）、uv、Node.js 18+ 和 npm。
