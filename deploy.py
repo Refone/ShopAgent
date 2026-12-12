@@ -8,6 +8,7 @@ other non-interactive scenarios, for example:
     python deploy.py build frontend
     python deploy.py status --strict
     python deploy.py reset-db --yes
+    python deploy.py reset-demo
 """
 
 from __future__ import annotations
@@ -4050,6 +4051,12 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     reset_parser.add_argument("--yes", "-y", action="store_true", help="跳过确认")
 
+    subparsers.add_parser(
+        "reset-demo",
+        aliases=["reset-schemas"],
+        help="轻量重置数据库（保留容器与数据卷，重建 schema 并重灌演示数据）",
+    )
+
     return parser
 
 
@@ -4067,6 +4074,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "check": "status",
         "down": "undeploy",
         "reset": "reset-db",
+        "reset-schemas": "reset-demo",
     }.get(args.command, args.command)
 
     try:
@@ -4096,6 +4104,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             undeploy_all_services(remove_volumes=args.volumes)
         elif command == "reset-db":
             reset_all_databases(assume_yes=args.yes)
+        elif command == "reset-demo":
+            reset_schemas()
         else:
             parser.print_help()
             return 2
