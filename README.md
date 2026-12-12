@@ -116,13 +116,104 @@ cp .env.example .env
 
 ## 一键部署
 
-需要本机已安装 Docker（含 Compose v2）、uv、Node.js 18+ 和 npm。
+部署前请确保 `.env` 已正确配置，尤其是各服务的主机和端口。
+
+前置环境要求：
+
+- Docker（含 Compose v2）。
+- uv
+- Node.js 18+ 和 npm。
+
+### TUI 交互式部署
 
 ```shell
 python deploy.py          # 交互式菜单
+```
+
+<img src="https://github.com/Refone/ShopAgent/releases/download/static-assets/deploy-tui-showcase.gif" alt="TUI 交互式部署示意图" />
+
+### CLI 命令行式部署
+
+```shell
 python deploy.py deploy   # 构建并启动全部服务
 python deploy.py status   # 查看服务状态
 python deploy.py undeploy # 停止服务，保留数据卷
+
+python deploy.py reset-db # 重置数据库
 ```
 
-重置数据库使用 `python deploy.py reset-db`。
+## 开发部署
+
+### 1. 数据库连接
+
+```shell
+docker compose --env-file .env -f docker/compose.infra.yml up -d postgres redis
+```
+
+三个业务库位于同一个 PostgreSQL 实例，默认宿主机映射端口是 `18200`（来自 `.env` 的 `POSTGRES_PORT`）。
+
+| 参数     | 值                                          |
+| -------- | ------------------------------------------- |
+| Host     | `127.0.0.1`（`POSTGRES_HOST`）              |
+| Port     | `18200`（`POSTGRES_PORT`）                  |
+| User     | `customer_service`（`POSTGRES_USER`）       |
+| Password | `.env` 中的 `POSTGRES_PASSWORD`             |
+| Database | `customer_service / ecommerce / ai_service` |
+
+| 数据库             | 归属服务          | 主要数据                           |
+| ------------------ | ----------------- | ---------------------------------- |
+| `customer_service` | customer-service  | 会话、消息、轮次、实时事件、转人工 |
+| `ecommerce`        | ecommerce-service | 用户、商品、订单、物流、售后       |
+| `ai_service`       | ai-service        | 知识库切片、Agent 调用审计         |
+
+```text
+postgresql://customer_service:<password>@127.0.0.1:18200/customer_service
+postgresql://customer_service:<password>@127.0.0.1:18200/ecommerce
+postgresql://customer_service:<password>@127.0.0.1:18200/ai_service
+```
+
+### 2. Backends
+
+三个后端服务：
+
+```shell
+cd backend
+uv run python -m ecommerce_service.main   # 18001
+```
+
+```shell
+cd backend
+uv run python -m ai_service.main          # 18002
+```
+
+```shell
+cd backend
+uv run python -m customer_service.main    # 18000
+# 随 FastAPI lifespan 自动拉起 TurnWorker 和 EventWorker
+```
+
+### 3. Frontends
+
+两个前端应用：
+
+```shell
+cd frontend/user-frontend
+npm install
+npm run dev
+```
+
+```shell
+cd frontend/admin-frontend
+npm install
+npm run dev
+```
+
+### 4. 本地访问地址
+
+| 组件              | 地址                                      |
+| ----------------- | ----------------------------------------- |
+| User Frontend     | `http://127.0.0.1:18100`                  |
+| Admin Frontend    | `http://127.0.0.1:18101`                  |
+| Customer Service  | `http://127.0.0.1:18000`，Swagger `/docs` |
+| Ecommerce Service | `http://127.0.0.1:18001`，Swagger `/docs` |
+| AI Service        | `http://127.0.0.1:18002`，Swagger `/docs` |
