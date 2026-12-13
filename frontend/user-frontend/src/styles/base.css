@@ -1,0 +1,99 @@
+:root {
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  color: #dcebf0;
+  background: #061117;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #061117;
+  --surface: #0b1a21;
+  --surface-2: #10242c;
+  --surface-3: #142c35;
+  --ink: #eaf5f7;
+  --muted: #7f9ca6;
+  --cyan: #52e2ef;
+  --cyan-strong: #21bfd0;
+  --cyan-soft: rgba(82, 226, 239, 0.11);
+  --orange: #ff805d;
+  --lime: #a9e565;
+  --line: rgba(133, 188, 200, 0.17);
+  --line-hot: rgba(82, 226, 239, 0.42);
+  --shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--bg);
+}
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-size: 15px;
+  background:
+    radial-gradient(
+      circle at 82% 8%,
+      rgba(31, 150, 166, 0.16),
+      transparent 28rem
+    ),
+    radial-gradient(
+      circle at 4% 80%,
+      rgba(255, 128, 93, 0.07),
+      transparent 25rem
+    ),
+    linear-gradient(rgba(82, 226, 239, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(82, 226, 239, 0.035) 1px, transparent 1px),
+    var(--bg);
+  background-size:
+    auto,
+    auto,
+    32px 32px,
+    32px 32px,
+    auto;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 0 47%,
+    rgba(82, 226, 239, 0.025) 47% 47.2%,
+    transparent 47.2% 100%
+  );
+}
+button,
+textarea,
+select,
+input {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button,
+textarea,
+select,
+input {
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+button:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none !important;
+}

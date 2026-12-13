@@ -1,0 +1,122 @@
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+@media (max-width: 1050px) {
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .audit-grid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 790px) {
+  body {
+    overflow: auto;
+  }
+  .admin-shell {
+    height: auto;
+    min-height: 100dvh;
+    grid-template-rows: auto 1fr;
+    overflow: visible;
+  }
+  .topbar {
+    min-height: 70px;
+    height: auto;
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+    padding: 10px 12px;
+    position: sticky;
+    top: 0;
+  }
+  .logo div,
+  .account small {
+    display: none;
+  }
+  .topbar nav {
+    justify-self: center;
+  }
+  .topbar nav button {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+  .account select {
+    width: 108px;
+    padding: 8px 5px;
+  }
+  .admin-main {
+    width: min(100% - 24px, 1360px);
+    min-height: calc(100dvh - 70px);
+    padding: 15px 0;
+    overflow: visible;
+  }
+  .workspace,
+  .knowledge-layout {
+    height: auto;
+    grid-template-columns: 1fr;
+    align-content: start;
+    overflow: visible;
+  }
+  .queue {
+    height: 290px;
+  }
+  .conversation {
+    min-height: 570px;
+  }
+  .documents {
+    min-height: 500px;
+  }
+  .observability-layout {
+    height: auto;
+    overflow: visible;
+  }
+}
+@media (max-width: 590px) {
+  .topbar {
+    grid-template-columns: auto 1fr;
+  }
+  .logo > span {
+    width: 38px;
+    height: 38px;
+  }
+  .account {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    z-index: 30;
+    border: 1px solid var(--line-hot);
+    padding: 5px;
+    background: rgba(5, 14, 19, 0.94);
+  }
+  .topbar nav {
+    justify-self: end;
+  }
+  .topbar nav button {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .conversation-head {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .run-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .run-row > b {
+    display: none;
+  }
+  .document-scroll {
+    overflow-x: auto;
+  }
+  table {
+    min-width: 560px;
+  }
+}

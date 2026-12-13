@@ -1,0 +1,196 @@
+.mall-hero {
+  position: relative;
+  margin-bottom: 26px;
+  padding: 38px 42px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  overflow: hidden;
+  border: 1px solid var(--line-hot);
+  background: linear-gradient(
+    110deg,
+    rgba(12, 52, 62, 0.96),
+    rgba(7, 24, 30, 0.92) 72%
+  );
+  box-shadow: var(--shadow);
+  clip-path: polygon(
+    22px 0,
+    100% 0,
+    100% calc(100% - 22px),
+    calc(100% - 22px) 100%,
+    0 100%,
+    0 22px
+  );
+}
+.mall-hero::before {
+  content: "";
+  position: absolute;
+  right: -50px;
+  top: -120px;
+  width: 390px;
+  height: 390px;
+  border: 1px solid rgba(82, 226, 239, 0.18);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 42px rgba(82, 226, 239, 0.025),
+    0 0 0 84px rgba(82, 226, 239, 0.015);
+}
+.mall-hero > div,
+.mall-hero > span {
+  position: relative;
+  z-index: 1;
+}
+.mall-hero > div {
+  max-width: 650px;
+}
+.mall-hero h1 {
+  font-size: clamp(38px, 5vw, 62px);
+}
+.mall-hero > div > p:last-child {
+  margin: 16px 0 0;
+  color: #9bb7bf;
+  font-size: 16px;
+  line-height: 1.8;
+}
+.mall-hero > span {
+  flex: 0 0 auto;
+  border: 1px solid var(--cyan);
+  padding: 8px 12px;
+  color: var(--cyan);
+  background: rgba(82, 226, 239, 0.07);
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 12px;
+}
+.mall-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
+}
+.mall-card {
+  grid-column: span 2;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    150deg,
+    rgba(17, 39, 47, 0.98),
+    rgba(7, 21, 27, 0.98)
+  );
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.23);
+  clip-path: polygon(
+    15px 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%,
+    0 15px
+  );
+}
+.mall-card:nth-child(4),
+.mall-card:nth-child(5) {
+  grid-column: span 3;
+}
+.mall-card:hover {
+  border-color: var(--line-hot);
+  transform: translateY(-4px);
+  box-shadow:
+    0 22px 54px rgba(0, 0, 0, 0.32),
+    0 0 30px rgba(82, 226, 239, 0.05);
+}
+.mall-art {
+  position: relative;
+  height: 230px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(
+      circle at 50% 48%,
+      rgba(82, 226, 239, 0.15),
+      transparent 46%
+    ),
+    linear-gradient(rgba(82, 226, 239, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(82, 226, 239, 0.045) 1px, transparent 1px),
+    #081a21;
+  background-size:
+    auto,
+    24px 24px,
+    24px 24px,
+    auto;
+}
+.mall-art::before {
+  content: attr(data-index);
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  color: rgba(82, 226, 239, 0.45);
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+}
+.mall-art::after {
+  content: "";
+  position: absolute;
+  inset: auto 16px 14px auto;
+  width: 42px;
+  height: 2px;
+  background: var(--orange);
+  box-shadow: 0 0 12px rgba(255, 128, 93, 0.7);
+}
+.mall-art svg {
+  width: min(88%, 330px);
+  height: auto;
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.36));
+  transition: transform 0.3s ease;
+}
+.mall-card:hover .mall-art svg {
+  transform: scale(1.035) translateY(-3px);
+}
+.mall-card-body {
+  padding: 21px;
+}
+.mall-card-body > p {
+  margin: 0 0 7px;
+  color: var(--orange);
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.mall-card-body h2 {
+  min-height: 50px;
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1.4;
+}
+.mall-card-footer {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.mall-card-footer > strong {
+  color: var(--cyan);
+  font-family: "Oxanium", sans-serif;
+  font-size: 23px;
+  letter-spacing: 0.02em;
+}
+.mall-card-footer button {
+  min-height: 41px;
+  border: 1px solid var(--cyan);
+  padding: 0 14px;
+  color: #041318;
+  background: var(--cyan);
+  font-size: 13px;
+  font-weight: 800;
+}
+.mall-card-footer button span {
+  margin-left: 5px;
+}
+.mall-card-footer button:hover {
+  background: #8af3fa;
+  box-shadow: 0 0 20px rgba(82, 226, 239, 0.2);
+  transform: translateX(2px);
+}

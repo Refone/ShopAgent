@@ -1,0 +1,83 @@
+:root {
+  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
+  color: #dcebf0;
+  background: #050e13;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --bg: #050e13;
+  --panel: #0a1920;
+  --panel-2: #0e222a;
+  --panel-3: #122a33;
+  --ink: #e7f3f5;
+  --muted: #76939d;
+  --cyan: #50dcea;
+  --cyan-2: #20b8cb;
+  --lime: #a7e468;
+  --orange: #ff7b58;
+  --yellow: #edcf5a;
+  --red: #ff766e;
+  --line: rgba(131, 186, 199, 0.16);
+  --line-hot: rgba(80, 220, 234, 0.42);
+  --shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#app {
+  height: 100%;
+}
+body {
+  margin: 0;
+  min-width: 360px;
+  font-size: 15px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      circle at 100% 0,
+      rgba(26, 130, 145, 0.14),
+      transparent 30rem
+    ),
+    linear-gradient(rgba(80, 220, 234, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(80, 220, 234, 0.03) 1px, transparent 1px),
+    var(--bg);
+  background-size:
+    auto,
+    28px 28px,
+    28px 28px,
+    auto;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button,
+input,
+select,
+textarea {
+  transition:
+    color 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 3px;
+}
+button:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+  transform: none !important;
+}

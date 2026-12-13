@@ -1,0 +1,33 @@
+.alert {
+  position: fixed;
+  top: 90px;
+  left: 50%;
+  z-index: 20;
+  width: min(550px, calc(100% - 40px));
+  border: 1px solid currentColor;
+  padding: 12px 14px;
+  transform: translateX(-50%);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(16px);
+  animation: drop 0.24s ease both;
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -7px);
+  }
+}
+.alert button {
+  float: right;
+  border: 0;
+  color: currentColor;
+  background: none;
+}
+.alert.error {
+  color: #ff9a84;
+  background: rgba(76, 26, 22, 0.94);
+}
+.alert.success {
+  color: #a8e6b5;
+  background: rgba(15, 58, 41, 0.94);
+}
