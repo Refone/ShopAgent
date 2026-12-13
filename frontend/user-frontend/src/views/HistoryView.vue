@@ -9,68 +9,74 @@ const {
   conversationUuid,
   toggleHistoryGroup,
 } = useChat();
+
+const roleTag = (role) =>
+  ({ USER: "1P", HUMAN: "OP", SYSTEM: "SYS" })[role] || "AI";
+const roleName = (role) =>
+  ({ USER: "我", HUMAN: "人工客服", SYSTEM: "系统" })[role] || "AI 客服";
 </script>
 
 <template>
-  <section class="history-hero">
+  <section class="save-header">
     <div>
-      <p class="eyebrow">CONVERSATION ARCHIVE</p>
+      <p class="px-caption">LOAD GAME</p>
       <h1>历史会话</h1>
-      <p>按照会话开始时间整理，展开即可回看当时的完整咨询记录。</p>
+      <p>按会话开始时间排列，读取存档即可回看当时的完整咨询记录。</p>
     </div>
-    <span>{{ historyGroups.length }} 次会话</span>
+    <div class="save-meter px-frame">
+      <span>SLOTS</span>
+      <strong>{{ String(historyGroups.length).padStart(2, "0") }}</strong>
+    </div>
   </section>
 
-  <section class="history-list" aria-label="历史会话列表">
+  <section class="save-list" aria-label="历史会话列表">
     <article
       v-for="(group, index) in historyGroups"
       :key="group.id"
       :class="[
-        'history-group',
-        { expanded: expandedConversationIds.has(group.id) },
+        'save-slot',
+        {
+          expanded: expandedConversationIds.has(group.id),
+          current: group.id === conversationUuid,
+        },
       ]"
     >
       <button
-        class="history-group-head"
+        class="save-slot-head"
         :aria-expanded="expandedConversationIds.has(group.id)"
         @click="toggleHistoryGroup(group.id)"
       >
-        <span class="history-index">{{
-          String(index + 1).padStart(2, "0")
-        }}</span>
-        <span class="history-summary">
-          <span>
+        <span class="slot-no"
+          >SLOT<b>{{ String(index + 1).padStart(2, "0") }}</b></span
+        >
+        <span class="slot-summary">
+          <span class="slot-title">
             <strong>{{ group.title }}</strong>
-            <b v-if="group.id === conversationUuid">当前会话</b>
+            <em v-if="group.id === conversationUuid">CURRENT</em>
           </span>
           <small>{{ group.preview }}</small>
         </span>
-        <span class="history-count"
-          >{{ group.messages.length }} 条 <b>⌄</b></span
+        <span class="slot-count"
+          >{{ group.messages.length }} LOG
+          <b aria-hidden="true">{{
+            expandedConversationIds.has(group.id) ? "▲" : "▼"
+          }}</b></span
         >
       </button>
 
-      <div
-        v-if="expandedConversationIds.has(group.id)"
-        class="history-transcript"
-      >
-        <article
+      <ol v-if="expandedConversationIds.has(group.id)" class="save-transcript">
+        <li
           v-for="(message, msgIndex) in group.messages"
           :key="msgIndex"
-          :class="['history-message', message.role.toLowerCase()]"
+          :class="message.role.toLowerCase()"
         >
-          <span>{{
-            message.role === "USER"
-              ? "我"
-              : message.role === "HUMAN"
-                ? "人工客服"
-                : "AI 客服"
+          <span class="log-tag" :title="roleName(message.role)">{{
+            roleTag(message.role)
           }}</span>
-          <div>
-            <p>{{ messageText(message) }}</p>
-          </div>
-        </article>
-      </div>
+          <span class="sr-only">{{ roleName(message.role) }}：</span>
+          <p>{{ messageText(message) }}</p>
+        </li>
+      </ol>
     </article>
 
     <EmptyState

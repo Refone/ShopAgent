@@ -4,7 +4,7 @@ import HandoffQueue from "./handoffs/HandoffQueue.vue";
 </script>
 
 <template>
-  <section class="workspace">
+  <section class="handoff-deck">
     <HandoffQueue />
     <ConversationPanel />
   </section>

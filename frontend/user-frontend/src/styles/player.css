@@ -1,0 +1,443 @@
+/* ---------- 角色面板 ---------- */
+.character-sheet {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 34px;
+  padding: 28px;
+  margin: var(--px) var(--px) 46px;
+  background:
+    linear-gradient(90deg, rgba(255, 46, 136, 0.1), transparent 60%),
+    var(--panel);
+  box-shadow:
+    0 -4px 0 0 var(--magenta),
+    0 4px 0 0 var(--magenta),
+    -4px 0 0 0 var(--magenta),
+    4px 0 0 0 var(--magenta),
+    10px 10px 0 0 var(--drop);
+}
+.character-portrait {
+  --frame: var(--ink);
+  --fill: var(--panel-2);
+  width: 148px;
+  height: 148px;
+  padding: 18px;
+  background: repeating-conic-gradient(
+      var(--panel-2) 0 25%,
+      var(--panel-3) 0 50%
+    )
+    0 0 / 16px 16px;
+}
+.character-portrait .pixel-art {
+  width: 100%;
+  height: 100%;
+  animation: bob 1.2s steps(2) infinite;
+}
+.portrait-tag {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  padding: 6px 8px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  color: var(--outline);
+  background: var(--magenta);
+}
+.character-info {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.character-class {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-family: var(--font-term);
+  font-size: 19px;
+  color: var(--ink);
+}
+.character-class b {
+  padding: 3px 6px;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  font-weight: 400;
+  color: var(--outline);
+  background: var(--cyan);
+}
+.stat-bars {
+  display: grid;
+  gap: 10px;
+  max-width: 560px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.stat-bars li {
+  display: grid;
+  grid-template-columns: 42px 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.stat-key {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--yellow);
+}
+.stat-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.stat-bar {
+  height: 14px;
+  padding: 2px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 2px var(--line-hot);
+}
+.stat-bar i {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--green) 0 8px,
+    transparent 8px 10px
+  );
+}
+.stat-bars strong {
+  min-width: 56px;
+  font-family: var(--font-term);
+  font-size: 20px;
+  font-weight: 400;
+  text-align: right;
+}
+
+/* ---------- 任务日志（订单列表） ---------- */
+.quest-log-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+.quest-log-head > div {
+  display: grid;
+  gap: 8px;
+}
+.quest-log-head p:not(.px-caption) {
+  color: var(--muted);
+}
+.quest-total {
+  padding: 6px 12px;
+  font-family: var(--font-term);
+  font-size: 20px;
+  color: var(--outline);
+  background: var(--yellow);
+}
+.quest-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 30px 26px;
+}
+.quest-card {
+  --tone: var(--cyan);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 0 16px;
+  margin: var(--px);
+  background: var(--panel);
+  box-shadow:
+    0 -4px 0 0 var(--line),
+    0 4px 0 0 var(--line),
+    -4px 0 0 0 var(--line),
+    4px 0 0 0 var(--line),
+    8px 8px 0 0 var(--drop);
+}
+.quest-card.status-shipped {
+  --tone: var(--yellow);
+}
+.quest-card.status-completed {
+  --tone: var(--green);
+}
+.quest-card.status-cancelled,
+.quest-card.status-refunded {
+  --tone: var(--dim);
+}
+.quest-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  box-shadow: inset 4px 0 0 var(--tone);
+}
+.quest-id {
+  font-family: var(--font-term);
+  font-size: 18px;
+  color: var(--muted);
+}
+.quest-status {
+  padding: 3px 8px;
+  font-family: var(--font-term);
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--outline);
+  background: var(--tone);
+}
+.quest-card h3 {
+  padding: 0 16px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.quest-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  margin: 0;
+}
+.quest-meta dt {
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  color: var(--dim);
+}
+.quest-meta dd {
+  margin: 4px 0 0;
+  font-family: var(--font-term);
+  font-size: 20px;
+}
+.quest-meta div:last-child {
+  text-align: right;
+}
+.quest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 12px 0;
+  margin-top: auto;
+}
+.quest-actions .px-btn {
+  flex: 1;
+  min-height: 36px;
+  font-size: 18px;
+}
+
+/* ---------- 任务详情（订单详情） ---------- */
+.quest-banner {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 22px;
+  margin-bottom: 40px;
+}
+.quest-banner-title {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.quest-banner .px-caption {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.back-btn {
+  min-height: 36px;
+  font-size: 18px;
+}
+.quest-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 40px 30px;
+}
+.quest-items,
+.quest-wide {
+  grid-column: 1 / -1;
+}
+.quest-grid .px-panel > .px-btn {
+  align-self: flex-start;
+}
+.loot-list {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.loot-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--bg-2);
+}
+.loot-list li span {
+  display: grid;
+  gap: 2px;
+}
+.loot-list small {
+  font-family: var(--font-term);
+  font-size: 16px;
+  color: var(--muted);
+}
+.loot-list b {
+  font-family: var(--font-term);
+  font-size: 20px;
+  font-weight: 400;
+}
+.loot-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 4px dashed var(--line);
+}
+.loot-total span {
+  font-family: var(--font-term);
+  font-size: 18px;
+  color: var(--muted);
+}
+.loot-total strong {
+  font-family: var(--font-pixel);
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--yellow);
+  text-shadow: 3px 3px 0 var(--yellow-dark);
+}
+.address-text {
+  line-height: 1.8;
+}
+
+.route-track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0;
+  margin: 4px 0 6px;
+  list-style: none;
+}
+.route-track li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  font-family: var(--font-term);
+  font-size: 15px;
+  color: var(--dim);
+}
+.route-track li::before {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: -50%;
+  width: 100%;
+  height: 4px;
+  background: var(--line);
+}
+.route-track li:first-child::before {
+  display: none;
+}
+.route-track li i {
+  position: relative;
+  z-index: 1;
+  width: 16px;
+  height: 16px;
+  background: var(--bg);
+  box-shadow: inset 0 0 0 3px var(--line);
+}
+.route-track li.done {
+  color: var(--green);
+}
+.route-track li.done::before {
+  background: var(--green);
+}
+.route-track li.done i {
+  background: var(--green);
+  box-shadow: none;
+}
+.route-track li.current i {
+  animation: blink 0.8s steps(1) infinite;
+}
+.route-track.exception li.done,
+.route-track.exception li.done::before,
+.route-track.exception li.done i {
+  color: var(--red);
+  background: var(--red);
+}
+.route-track.exception li.done {
+  background: none;
+}
+.route-status {
+  font-size: 17px;
+  color: var(--green);
+}
+
+.support-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  padding: 14px;
+  background: var(--bg-2);
+}
+.support-row div {
+  display: grid;
+  gap: 4px;
+}
+.support-row small {
+  font-family: var(--font-term);
+  font-size: 15px;
+  color: var(--muted);
+}
+.danger-zone {
+  --frame: var(--magenta-dark);
+}
+.danger-zone .px-btn {
+  align-self: flex-start;
+}
+
+/* ---------- 操作确认（订单操作页） ---------- */
+.command-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: 32px;
+}
+.command-target h3 {
+  font-size: 17px;
+  line-height: 1.5;
+}
+.command-target p {
+  font-family: var(--font-term);
+  font-size: 18px;
+  color: var(--muted);
+}
+.command-target .status-chip {
+  align-self: flex-start;
+}
+.command-target strong {
+  font-family: var(--font-pixel);
+  font-size: 16px;
+  font-weight: 400;
+}
+.command-dialog {
+  --frame: var(--ink);
+  --fill: #0e0727;
+}
+.command-dialog.warning {
+  --frame: var(--red);
+}
+.command-dialog.warning .panel-tab {
+  background: var(--red);
+  color: #fff;
+}
+.command-title {
+  font-size: 20px;
+  font-weight: 600;
+}
+.command-buttons {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 6px;
+}

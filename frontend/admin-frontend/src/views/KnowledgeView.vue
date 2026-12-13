@@ -4,7 +4,7 @@ import KnowledgeUpload from "./knowledge/KnowledgeUpload.vue";
 </script>
 
 <template>
-  <section class="knowledge-layout">
+  <section class="databank">
     <KnowledgeUpload />
     <KnowledgeDocuments />
   </section>

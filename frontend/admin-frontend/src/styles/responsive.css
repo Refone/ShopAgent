@@ -1,122 +1,113 @@
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+@media (max-width: 1180px) {
+  .scoreboard {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .monitor-split,
+  .databank {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .monitor,
+  .databank {
+    height: auto;
+  }
+  .run-scroll {
+    max-height: 420px;
   }
 }
-@media (max-width: 1050px) {
-  .metrics {
-    grid-template-columns: repeat(2, 1fr);
+
+@media (max-width: 860px) {
+  .console {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .audit-grid {
-    grid-template-columns: 1fr;
-  }
-}
-@media (max-width: 790px) {
-  body {
-    overflow: auto;
-  }
-  .admin-shell {
+  .console-sidebar {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 12px;
     height: auto;
-    min-height: 100dvh;
-    grid-template-rows: auto 1fr;
-    overflow: visible;
+    padding: 12px;
+    background: var(--bg-2);
+    box-shadow: 0 4px 0 var(--line);
   }
-  .topbar {
-    min-height: 70px;
-    height: auto;
-    grid-template-columns: auto 1fr auto;
-    gap: 8px;
-    padding: 10px 12px;
-    position: sticky;
-    top: 0;
-  }
-  .logo div,
-  .account small {
-    display: none;
-  }
-  .topbar nav {
-    justify-self: center;
-  }
-  .topbar nav button {
-    padding: 8px 10px;
-    font-size: 12px;
-  }
-  .account select {
-    width: 108px;
-    padding: 8px 5px;
-  }
-  .admin-main {
-    width: min(100% - 24px, 1360px);
-    min-height: calc(100dvh - 70px);
-    padding: 15px 0;
-    overflow: visible;
-  }
-  .workspace,
-  .knowledge-layout {
-    height: auto;
-    grid-template-columns: 1fr;
-    align-content: start;
-    overflow: visible;
-  }
-  .queue {
-    height: 290px;
-  }
-  .conversation {
-    min-height: 570px;
-  }
-  .documents {
-    min-height: 500px;
-  }
-  .observability-layout {
-    height: auto;
-    overflow: visible;
-  }
-}
-@media (max-width: 590px) {
-  .topbar {
-    grid-template-columns: auto 1fr;
-  }
-  .logo > span {
-    width: 38px;
-    height: 38px;
-  }
-  .account {
-    position: fixed;
-    right: 12px;
-    bottom: 12px;
-    z-index: 30;
-    border: 1px solid var(--line-hot);
-    padding: 5px;
-    background: rgba(5, 14, 19, 0.94);
-  }
-  .topbar nav {
-    justify-self: end;
-  }
-  .topbar nav button {
+  .console-logo {
     padding: 8px;
-    font-size: 11px;
   }
-  .metrics {
-    grid-template-columns: 1fr 1fr;
+  .console-logo .pixel-art {
+    width: 32px;
+    height: 32px;
   }
-  .conversation-head {
-    align-items: flex-start;
-    gap: 10px;
+  .console-logo {
+    grid-template-columns: 32px auto;
   }
-  .run-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .run-row > b {
+  .console-logo span,
+  .console-caption {
     display: none;
   }
-  .document-scroll {
-    overflow-x: auto;
+  .console-nav {
+    grid-auto-flow: column;
+    flex: 1;
   }
-  table {
-    min-width: 560px;
+  .console-nav button {
+    grid-template-columns: 24px auto;
+  }
+  .console-nav i {
+    display: none;
+  }
+  .console-operator {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    width: 100%;
+    margin: 0;
+    padding: 8px;
+  }
+  .console-screen {
+    height: auto;
+    min-height: 0;
+  }
+  .status-bar {
+    padding: 0 14px;
+  }
+  .status-path,
+  .status-user {
+    display: none;
+  }
+  .console-main {
+    padding: 22px 14px;
+    overflow: visible;
+  }
+  .handoff-deck {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .signal-queue {
+    max-height: 320px;
+  }
+  .channel {
+    height: 70vh;
+    min-height: 460px;
+  }
+  .scoreboard {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .toast-stack {
+    top: auto;
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .scoreboard {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .status-title small {
+    display: none;
+  }
+  .data-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  td:first-child {
+    width: 120px;
   }
 }

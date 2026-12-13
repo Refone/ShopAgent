@@ -19,3 +19,11 @@ export function productArt(productId) {
     }[productId] || "headphones"
   );
 }
+
+// Cosmetic rarity tier derived from price for the pixel item cards.
+export function productRarity(price) {
+  if (price >= 1000) return { tier: "ssr", label: "SSR", stars: 4 };
+  if (price >= 500) return { tier: "sr", label: "SR", stars: 3 };
+  if (price >= 200) return { tier: "r", label: "R", stars: 2 };
+  return { tier: "n", label: "N", stars: 1 };
+}

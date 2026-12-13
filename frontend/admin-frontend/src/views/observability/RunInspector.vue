@@ -6,13 +6,16 @@ const { selectedRun } = useObservability();
 </script>
 
 <template>
-  <div class="panel inspection">
+  <div class="px-panel inspector">
     <template v-if="selectedRun"
-      ><div class="panel-title">
-        <h2>Run 详情</h2>
-        <span>{{ selectedRun.run.state }}</span>
-      </div>
-      <dl>
+      ><header class="panel-head">
+        <h2>INSPECT<span>Run 详情</span></h2>
+        <span
+          :class="['state', String(selectedRun.run.state || '').toLowerCase()]"
+          >{{ selectedRun.run.state }}</span
+        >
+      </header>
+      <dl class="data-card">
         <dt>Prompt</dt>
         <dd>{{ selectedRun.run.prompt_version }}</dd>
         <dt>Tokens</dt>
@@ -25,14 +28,16 @@ const { selectedRun } = useObservability();
           <pre>{{ JSON.stringify(selectedRun.run.outcome, null, 2) }}</pre>
         </dd>
       </dl>
-      <h3>工具调用</h3>
+      <h3 class="sub-head">TOOL CALLS · 工具调用</h3>
       <article
         v-for="call in selectedRun.tool_calls"
         :key="call.tool_call_id"
         class="tool-call"
       >
-        <strong>{{ call.tool_name }}</strong
-        ><small>{{ call.latency_ms }} ms</small>
+        <header>
+          <strong>{{ call.tool_name }}</strong
+          ><small>{{ call.latency_ms }} ms</small>
+        </header>
         <pre>{{ JSON.stringify(call.arguments, null, 2) }}</pre>
       </article></template
     >

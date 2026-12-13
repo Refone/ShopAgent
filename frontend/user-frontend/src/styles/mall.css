@@ -1,196 +1,243 @@
-.mall-hero {
-  position: relative;
-  margin-bottom: 26px;
-  padding: 38px 42px;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  overflow: hidden;
-  border: 1px solid var(--line-hot);
-  background: linear-gradient(
-    110deg,
-    rgba(12, 52, 62, 0.96),
-    rgba(7, 24, 30, 0.92) 72%
-  );
-  box-shadow: var(--shadow);
-  clip-path: polygon(
-    22px 0,
-    100% 0,
-    100% calc(100% - 22px),
-    calc(100% - 22px) 100%,
-    0 100%,
-    0 22px
-  );
-}
-.mall-hero::before {
-  content: "";
-  position: absolute;
-  right: -50px;
-  top: -120px;
-  width: 390px;
-  height: 390px;
-  border: 1px solid rgba(82, 226, 239, 0.18);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 42px rgba(82, 226, 239, 0.025),
-    0 0 0 84px rgba(82, 226, 239, 0.015);
-}
-.mall-hero > div,
-.mall-hero > span {
-  position: relative;
-  z-index: 1;
-}
-.mall-hero > div {
-  max-width: 650px;
-}
-.mall-hero h1 {
-  font-size: clamp(38px, 5vw, 62px);
-}
-.mall-hero > div > p:last-child {
-  margin: 16px 0 0;
-  color: #9bb7bf;
-  font-size: 16px;
-  line-height: 1.8;
-}
-.mall-hero > span {
-  flex: 0 0 auto;
-  border: 1px solid var(--cyan);
-  padding: 8px 12px;
-  color: var(--cyan);
-  background: rgba(82, 226, 239, 0.07);
-  font-family: "JetBrains Mono", "Consolas", monospace;
-  font-size: 12px;
-}
-.mall-grid {
+/* ---------- 商店场景：NPC + 对话框 ---------- */
+.shop-scene {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 16px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 26px;
+  margin-bottom: 44px;
 }
-.mall-card {
-  grid-column: span 2;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  background: linear-gradient(
-    150deg,
-    rgba(17, 39, 47, 0.98),
-    rgba(7, 21, 27, 0.98)
-  );
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.23);
-  clip-path: polygon(
-    15px 0,
-    100% 0,
-    100% calc(100% - 15px),
-    calc(100% - 15px) 100%,
-    0 100%,
-    0 15px
-  );
+.npc-booth {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
 }
-.mall-card:nth-child(4),
-.mall-card:nth-child(5) {
-  grid-column: span 3;
+.npc-portrait {
+  --frame: var(--yellow);
+  --fill: var(--panel-2);
+  width: 128px;
+  height: 128px;
+  padding: 16px;
+  background:
+    linear-gradient(transparent 70%, rgba(255, 210, 63, 0.16) 70%),
+    var(--panel-2);
 }
-.mall-card:hover {
-  border-color: var(--line-hot);
-  transform: translateY(-4px);
+.npc-portrait .pixel-art {
+  width: 100%;
+  height: 100%;
+  animation: bob 1.2s steps(2) infinite;
+}
+.npc-name {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--yellow);
+}
+.dialog-box {
+  --frame: var(--ink);
+  --fill: #0e0727;
+  display: grid;
+  gap: 10px;
+  padding: 26px 30px 28px;
+}
+.dialog-speaker {
+  position: absolute;
+  top: -14px;
+  left: 18px;
+  padding: 5px 10px;
+  font-family: var(--font-term);
+  font-size: 17px;
+  color: var(--outline);
+  background: var(--yellow);
+}
+.dialog-box h1 {
+  font-size: clamp(22px, 3vw, 32px);
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 var(--magenta-dark);
+}
+.dialog-box p:not(.dialog-speaker) {
+  max-width: 640px;
+  color: var(--muted);
+}
+.dialog-box kbd {
+  vertical-align: 1px;
+}
+.dialog-next {
+  position: absolute;
+  right: 18px;
+  bottom: 10px;
+  font-size: 12px;
+  color: var(--yellow);
+  animation: bob 0.8s steps(2) infinite;
+}
+.shop-counter {
+  --frame: var(--cyan);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+}
+.shop-counter span {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--cyan);
+}
+.shop-counter strong {
+  font-family: var(--font-pixel);
+  font-size: 22px;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+/* ---------- 道具卡 ---------- */
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(226px, 1fr));
+  gap: 34px 28px;
+}
+.item-card {
+  --rarity: var(--cyan);
+  --rarity-dark: var(--cyan-dark);
+  display: flex;
+  flex-direction: column;
+  margin: var(--px);
+  background: var(--panel);
   box-shadow:
-    0 22px 54px rgba(0, 0, 0, 0.32),
-    0 0 30px rgba(82, 226, 239, 0.05);
+    0 -4px 0 0 var(--rarity),
+    0 4px 0 0 var(--rarity),
+    -4px 0 0 0 var(--rarity),
+    4px 0 0 0 var(--rarity),
+    10px 10px 0 0 var(--drop);
+  transition: transform 0.12s steps(3);
 }
-.mall-art {
+.item-card.rarity-r {
+  --rarity: var(--green);
+  --rarity-dark: var(--green-dark);
+}
+.item-card.rarity-sr {
+  --rarity: var(--magenta);
+  --rarity-dark: var(--magenta-dark);
+}
+.item-card.rarity-ssr {
+  --rarity: var(--yellow);
+  --rarity-dark: var(--yellow-dark);
+}
+.item-card:hover {
+  transform: translate(-4px, -4px);
+}
+.item-card:hover .item-sprite {
+  animation: bob 0.5s steps(2) infinite;
+}
+.item-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  color: var(--outline);
+  background: var(--rarity);
+}
+.item-serial {
+  font-family: var(--font-pixel);
+  font-size: 9px;
+}
+.item-rarity {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+}
+.item-rarity b {
+  margin-right: 6px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 400;
+}
+.item-rarity i {
+  font-style: normal;
+  opacity: 0.3;
+}
+.item-rarity i.lit {
+  opacity: 1;
+}
+.item-stage {
   position: relative;
-  height: 230px;
   display: grid;
   place-items: center;
-  overflow: hidden;
-  border-bottom: 1px solid var(--line);
+  aspect-ratio: 4 / 3;
+  padding: 18px;
   background:
-    radial-gradient(
-      circle at 50% 48%,
-      rgba(82, 226, 239, 0.15),
-      transparent 46%
-    ),
-    linear-gradient(rgba(82, 226, 239, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(82, 226, 239, 0.045) 1px, transparent 1px),
-    #081a21;
-  background-size:
-    auto,
-    24px 24px,
-    24px 24px,
-    auto;
+    linear-gradient(transparent 72%, rgba(0, 0, 0, 0.35) 72%),
+    repeating-conic-gradient(var(--panel-2) 0 25%, var(--bg-2) 0 50%) 0 0 / 16px
+      16px;
 }
-.mall-art::before {
-  content: attr(data-index);
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  color: rgba(82, 226, 239, 0.45);
-  font-family: "JetBrains Mono", "Consolas", monospace;
-  font-size: 11px;
-  letter-spacing: 0.12em;
-}
-.mall-art::after {
+.item-stage::after {
   content: "";
   position: absolute;
-  inset: auto 16px 14px auto;
-  width: 42px;
-  height: 2px;
-  background: var(--orange);
-  box-shadow: 0 0 12px rgba(255, 128, 93, 0.7);
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--rarity) 22%, transparent),
+    transparent 62%
+  );
+  pointer-events: none;
 }
-.mall-art svg {
-  width: min(88%, 330px);
-  height: auto;
-  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.36));
-  transition: transform 0.3s ease;
+.item-sprite {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
-.mall-card:hover .mall-art svg {
-  transform: scale(1.035) translateY(-3px);
+.item-info {
+  display: grid;
+  gap: 6px;
+  padding: 16px 16px 4px;
 }
-.mall-card-body {
-  padding: 21px;
+.item-category {
+  justify-self: start;
+  padding: 2px 8px;
+  font-family: var(--font-term);
+  font-size: 16px;
+  color: var(--rarity);
+  box-shadow: inset 0 0 0 2px var(--rarity-dark);
 }
-.mall-card-body > p {
-  margin: 0 0 7px;
-  color: var(--orange);
-  font-family: "JetBrains Mono", "Consolas", monospace;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-.mall-card-body h2 {
-  min-height: 50px;
-  margin: 0;
-  color: var(--ink);
-  font-size: 20px;
+.item-info h2 {
+  font-size: 17px;
   line-height: 1.4;
 }
-.mall-card-footer {
-  margin-top: 20px;
+.item-card-foot {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 14px;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px 14px 16px;
+  margin-top: auto;
 }
-.mall-card-footer > strong {
-  color: var(--cyan);
-  font-family: "Oxanium", sans-serif;
-  font-size: 23px;
-  letter-spacing: 0.02em;
+.item-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-term);
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--yellow);
 }
-.mall-card-footer button {
-  min-height: 41px;
-  border: 1px solid var(--cyan);
-  padding: 0 14px;
-  color: #041318;
-  background: var(--cyan);
-  font-size: 13px;
-  font-weight: 800;
+.coin {
+  width: 12px;
+  height: 12px;
+  background: var(--yellow);
+  box-shadow:
+    inset -3px -3px 0 var(--yellow-dark),
+    0 0 0 2px var(--outline);
 }
-.mall-card-footer button span {
-  margin-left: 5px;
+.item-card-foot .px-btn {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 18px;
 }
-.mall-card-footer button:hover {
-  background: #8af3fa;
-  box-shadow: 0 0 20px rgba(82, 226, 239, 0.2);
-  transform: translateX(2px);
+
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
 }

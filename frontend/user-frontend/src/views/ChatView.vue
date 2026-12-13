@@ -1,7 +1,7 @@
 <script setup>
 import ChatComposer from "../components/chat/ChatComposer.vue";
-import ChatIntro from "../components/chat/ChatIntro.vue";
 import ChatMessage from "../components/chat/ChatMessage.vue";
+import ChatSidePanel from "../components/chat/ChatSidePanel.vue";
 import EmptyChat from "../components/chat/EmptyChat.vue";
 import ProcessingMessage from "../components/chat/ProcessingMessage.vue";
 import { useRoute } from "../composables/useRoute";
@@ -29,16 +29,15 @@ function pickSuggestion(text) {
 </script>
 
 <template>
-  <section class="chat-layout">
-    <div class="chat-workspace">
-      <ChatIntro
-        :conversation-mode="conversationMode"
-        :service-label="serviceLabel"
-        :chat-state="chatState"
-      />
+  <section class="comm-layout">
+    <div class="terminal px-frame">
+      <div class="terminal-head" aria-hidden="true">
+        <span>COMM://JOJA-SUPPORT</span>
+        <i></i><i></i><i></i>
+      </div>
       <section
         ref="messageList"
-        class="messages"
+        class="terminal-log"
         aria-label="对话消息"
         aria-live="polite"
       >
@@ -58,5 +57,11 @@ function pickSuggestion(text) {
       </section>
       <ChatComposer v-model="draft" @submit="sendMessage" />
     </div>
+    <ChatSidePanel
+      :conversation-mode="conversationMode"
+      :service-label="serviceLabel"
+      :chat-state="chatState"
+      :message-count="messages.length"
+    />
   </section>
 </template>

@@ -6,12 +6,14 @@ const { knowledgeChunks } = useKnowledge();
 </script>
 
 <template>
-  <div class="panel documents">
-    <div class="panel-title">
-      <h2>已入库知识切片</h2>
-      <span>{{ knowledgeChunks.length }}</span>
-    </div>
-    <div class="document-scroll">
+  <div class="px-panel chunk-bank">
+    <header class="panel-head">
+      <h2>DATABANK<span>已入库知识切片</span></h2>
+      <b class="counter">{{
+        String(knowledgeChunks.length).padStart(3, "0")
+      }}</b>
+    </header>
+    <div class="chunk-scroll">
       <table v-if="knowledgeChunks.length">
         <thead>
           <tr>

@@ -1,0 +1,162 @@
+/* 像素化基础组件：阶梯边框面板、按钮、空状态。 */
+.px-panel {
+  --frame: var(--line);
+  --fill: var(--panel);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: var(--px);
+  background: var(--fill);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--frame),
+    0 var(--px) 0 0 var(--frame),
+    calc(var(--px) * -1) 0 0 0 var(--frame),
+    var(--px) 0 0 0 var(--frame),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--drop);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 16px;
+  background: var(--panel-2);
+  box-shadow: inset 0 -4px 0 var(--line);
+}
+.panel-head h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--cyan);
+}
+.panel-head h2 span {
+  font-family: var(--font-cn);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.counter {
+  min-width: 36px;
+  padding: 4px 8px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 400;
+  text-align: center;
+  color: var(--outline);
+  background: var(--yellow);
+}
+
+.px-btn {
+  --btn-bg: var(--panel-3);
+  --btn-fg: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
+  margin: var(--px);
+  font-family: var(--font-term);
+  font-size: 19px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  box-shadow:
+    0 -4px 0 0 var(--outline),
+    0 4px 0 0 var(--outline),
+    -4px 0 0 0 var(--outline),
+    4px 0 0 0 var(--outline),
+    inset 0 -4px 0 0 rgba(0, 0, 0, 0.3),
+    inset 0 4px 0 0 rgba(255, 255, 255, 0.2);
+}
+.px-btn:active:not(:disabled) {
+  transform: translateY(3px);
+}
+.px-btn-go {
+  --btn-bg: var(--green);
+  --btn-fg: var(--outline);
+}
+.px-btn-go:hover:not(:disabled) {
+  --btn-bg: #9dffb0;
+}
+.px-btn-danger {
+  --btn-bg: var(--red);
+  --btn-fg: #fff;
+}
+.px-btn-danger:hover:not(:disabled) {
+  --btn-bg: #ff7380;
+}
+
+.state {
+  padding: 3px 8px;
+  font-family: var(--font-term);
+  font-size: 16px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  color: var(--outline);
+  background: var(--muted);
+}
+.state.completed {
+  background: var(--green);
+}
+.state.running {
+  background: var(--yellow);
+}
+.state.failed {
+  color: #fff;
+  background: var(--red);
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 8px;
+  padding: 30px 16px;
+  text-align: center;
+  color: var(--muted);
+}
+.empty.large {
+  flex: 1;
+  min-height: 280px;
+}
+.empty strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.empty-signal {
+  margin-bottom: 6px;
+  padding: 10px 14px;
+  font-family: var(--font-pixel);
+  font-size: 11px;
+  color: var(--magenta);
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.05) 0 2px,
+    transparent 2px 4px
+  );
+  text-shadow:
+    3px 0 var(--cyan),
+    -3px 0 var(--yellow);
+  animation: glitch 2.4s steps(1) infinite;
+}
+
+@keyframes glitch {
+  0%,
+  92% {
+    transform: none;
+  }
+  94% {
+    transform: translateX(3px);
+  }
+  97% {
+    transform: translateX(-3px);
+  }
+}

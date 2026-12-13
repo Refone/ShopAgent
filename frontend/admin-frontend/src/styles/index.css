@@ -1,7 +1,8 @@
 @import "./base.css";
+@import "./pixel.css";
 @import "./layout.css";
 @import "./handoffs.css";
-@import "./knowledge.css";
-@import "./observability.css";
+@import "./monitor.css";
+@import "./databank.css";
 @import "./alerts.css";
 @import "./responsive.css";

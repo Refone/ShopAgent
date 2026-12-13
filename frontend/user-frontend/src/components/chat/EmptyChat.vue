@@ -8,14 +8,24 @@ const suggestions = [
 </script>
 
 <template>
-  <div class="empty-chat">
-    <strong>可以试试</strong>
-    <button
-      v-for="suggestion in suggestions"
-      :key="suggestion"
-      @click="emit('pick', suggestion)"
+  <div class="boot-screen">
+    <pre class="boot-log" aria-hidden="true">
+JOJA-OS v8.0 ......... OK
+LINK CUSTOMER SERVICE  OK
+LOAD ORDER DATABASE .. OK</pre
     >
-      {{ suggestion }}
-    </button>
+    <p class="boot-title">PRESS START</p>
+    <p class="boot-sub">选择一个任务开始，或直接在下方输入问题</p>
+    <div class="boot-menu">
+      <button
+        v-for="(suggestion, index) in suggestions"
+        :key="suggestion"
+        @click="emit('pick', suggestion)"
+      >
+        <span aria-hidden="true">▶</span>
+        <small>QUEST {{ index + 1 }}</small>
+        {{ suggestion }}
+      </button>
+    </div>
   </div>
 </template>

@@ -1,83 +1,145 @@
 :root {
-  font-family: "Noto Sans SC", "Microsoft YaHei", sans-serif;
-  color: #dcebf0;
-  background: #050e13;
+  --bg: #0b0620;
+  --bg-2: #110930;
+  --panel: #170e3a;
+  --panel-2: #21145a;
+  --panel-3: #2c1c72;
+  --line: #3d2a85;
+  --line-hot: #6a4bd1;
+  --ink: #f4f1ff;
+  --muted: #9d92d6;
+  --dim: #6a5fa8;
+  --cyan: #00f0ff;
+  --cyan-dark: #0a8fb0;
+  --magenta: #ff2e88;
+  --magenta-dark: #a3175a;
+  --yellow: #ffd23f;
+  --yellow-dark: #c98a12;
+  --green: #6dff8a;
+  --green-dark: #1f9e5a;
+  --red: #ff4d5e;
+  --outline: #120726;
+  --drop: rgba(0, 0, 0, 0.55);
+  --px: 4px;
+  --font-pixel: "Press Start 2P", "VT323", monospace;
+  --font-term:
+    "VT323", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", monospace;
+  --font-cn:
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC",
+    sans-serif;
+
+  font-family: var(--font-cn);
+  color: var(--ink);
+  background: var(--bg);
+  color-scheme: dark;
   font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  --bg: #050e13;
-  --panel: #0a1920;
-  --panel-2: #0e222a;
-  --panel-3: #122a33;
-  --ink: #e7f3f5;
-  --muted: #76939d;
-  --cyan: #50dcea;
-  --cyan-2: #20b8cb;
-  --lime: #a7e468;
-  --orange: #ff7b58;
-  --yellow: #edcf5a;
-  --red: #ff766e;
-  --line: rgba(131, 186, 199, 0.16);
-  --line-hot: rgba(80, 220, 234, 0.42);
-  --shadow: 0 22px 60px rgba(0, 0, 0, 0.34);
 }
 
 * {
   box-sizing: border-box;
 }
-html,
-body,
-#app {
-  height: 100%;
+html {
+  background: var(--bg);
 }
 body {
   margin: 0;
-  min-width: 360px;
+  min-width: 320px;
+  min-height: 100vh;
   font-size: 15px;
-  overflow: hidden;
+  line-height: 1.6;
   background:
-    radial-gradient(
-      circle at 100% 0,
-      rgba(26, 130, 145, 0.14),
-      transparent 30rem
-    ),
-    linear-gradient(rgba(80, 220, 234, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(80, 220, 234, 0.03) 1px, transparent 1px),
-    var(--bg);
-  background-size:
-    auto,
-    28px 28px,
-    28px 28px,
-    auto;
+    radial-gradient(circle, rgba(106, 75, 209, 0.35) 1px, transparent 1.5px) 0
+      0 / 24px 24px,
+    linear-gradient(180deg, #0b0620 0%, #150a3a 62%, #2a0c46 100%) fixed;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
 }
 button,
-input,
+textarea,
 select,
-textarea {
+input {
   font: inherit;
+  color: inherit;
 }
 button {
   cursor: pointer;
+  border: 0;
+  background: none;
 }
-button,
-input,
-select,
-textarea {
-  transition:
-    color 0.18s ease,
-    background 0.18s ease,
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    transform 0.18s ease;
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 1;
+  color: var(--outline);
+  background: var(--ink);
+  box-shadow: 0 2px 0 var(--dim);
 }
 button:focus-visible,
-input:focus-visible,
+textarea:focus-visible,
 select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: 3px;
+input:focus-visible {
+  outline: 3px dashed var(--yellow);
+  outline-offset: 4px;
 }
 button:disabled {
-  opacity: 0.38;
+  opacity: 0.4;
   cursor: not-allowed;
-  transform: none !important;
+  filter: grayscale(0.6);
+}
+::selection {
+  color: var(--outline);
+  background: var(--yellow);
+}
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-2);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-hot);
+  border: 3px solid var(--bg-2);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.muted {
+  color: var(--muted);
+}
+.gold {
+  color: var(--yellow);
+}
+.blink {
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

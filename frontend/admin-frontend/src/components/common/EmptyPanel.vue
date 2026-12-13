@@ -8,6 +8,7 @@ defineProps({
 
 <template>
   <div :class="['empty', { large }]">
+    <span class="empty-signal" aria-hidden="true">NO SIGNAL</span>
     <strong>{{ title }}</strong>
     <span v-if="description">{{ description }}</span>
   </div>

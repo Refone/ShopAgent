@@ -9,7 +9,8 @@ function submit() {
 </script>
 
 <template>
-  <form class="composer" @submit.prevent="submit">
+  <form class="command-line" @submit.prevent="submit">
+    <span class="prompt" aria-hidden="true">1P&gt;</span>
     <textarea
       v-model="model"
       rows="2"
@@ -17,6 +18,8 @@ function submit() {
       placeholder="描述你的问题；业务操作会在对应页面确认"
       @keydown.enter.exact.prevent="submit"
     />
-    <button :disabled="!model.trim()">发送</button>
+    <button class="px-btn px-btn-hot" :disabled="!model.trim()">
+      发送 <kbd>↵</kbd>
+    </button>
   </form>
 </template>

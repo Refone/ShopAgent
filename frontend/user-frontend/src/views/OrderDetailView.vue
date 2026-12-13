@@ -9,18 +9,20 @@ const { order, operation, pageTitle } = useOrders();
 </script>
 
 <template>
-  <header class="page-header">
-    <div>
-      <button
-        class="back"
-        @click="navigate(operation ? `/me/orders/${order.id}` : '/me')"
-      >
-        ← 返回
-      </button>
-      <p class="eyebrow">{{ order.id }}</p>
+  <header class="quest-banner">
+    <button
+      class="px-btn back-btn"
+      @click="navigate(operation ? `/me/orders/${order.id}` : '/me')"
+    >
+      ◀ 返回
+    </button>
+    <div class="quest-banner-title">
+      <p class="px-caption">QUEST // {{ order.id }}</p>
       <h1>{{ pageTitle }}</h1>
     </div>
-    <span class="status-pill">{{ order.status_label }}</span>
+    <span :class="['status-chip', `status-${order.status}`]">{{
+      order.status_label
+    }}</span>
   </header>
 
   <OrderDetailGrid v-if="!operation" />

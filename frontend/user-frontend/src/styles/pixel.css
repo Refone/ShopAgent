@@ -1,0 +1,193 @@
+/* 像素化基础组件：阶梯边框、按钮、面板、表单。 */
+.px-frame,
+.px-panel {
+  --frame: var(--line);
+  --fill: var(--panel);
+  position: relative;
+  margin: var(--px);
+  background: var(--fill);
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--frame),
+    0 var(--px) 0 0 var(--frame),
+    calc(var(--px) * -1) 0 0 0 var(--frame),
+    var(--px) 0 0 0 var(--frame),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--drop);
+}
+.px-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 34px 22px 22px;
+}
+.panel-tab {
+  position: absolute;
+  top: -10px;
+  left: 14px;
+  padding: 6px 10px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--outline);
+  background: var(--cyan);
+  box-shadow: 4px 4px 0 var(--drop);
+}
+.panel-tab span {
+  margin-left: 8px;
+  font-family: var(--font-cn);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 34px;
+}
+.px-caption {
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+}
+
+.px-btn {
+  --btn-bg: var(--panel-3);
+  --btn-fg: var(--ink);
+  --btn-edge: var(--line-hot);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 16px;
+  margin: var(--px);
+  font-family: var(--font-term);
+  font-size: 19px;
+  line-height: 1;
+  color: var(--btn-fg);
+  background: var(--btn-bg);
+  box-shadow:
+    0 -4px 0 0 var(--outline),
+    0 4px 0 0 var(--outline),
+    -4px 0 0 0 var(--outline),
+    4px 0 0 0 var(--outline),
+    inset 0 -4px 0 0 rgba(0, 0, 0, 0.35),
+    inset 0 4px 0 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.08s steps(2);
+}
+.px-btn:hover:not(:disabled) {
+  --btn-bg: var(--line-hot);
+}
+.px-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 -4px 0 0 var(--outline),
+    0 4px 0 0 var(--outline),
+    -4px 0 0 0 var(--outline),
+    4px 0 0 0 var(--outline),
+    inset 0 4px 0 0 rgba(0, 0, 0, 0.35);
+}
+.px-btn-hot {
+  --btn-bg: var(--magenta);
+  --btn-fg: #fff;
+}
+.px-btn-hot:hover:not(:disabled) {
+  --btn-bg: #ff5aa2;
+}
+.px-btn-danger {
+  --btn-bg: var(--red);
+  --btn-fg: #fff;
+}
+.px-btn-danger:hover:not(:disabled) {
+  --btn-bg: #ff7380;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  font-family: var(--font-term);
+  font-size: 18px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--outline);
+  background: var(--cyan);
+  box-shadow: 4px 4px 0 var(--drop);
+}
+.status-chip.status-cancelled,
+.status-chip.status-refunded {
+  color: var(--ink);
+  background: var(--dim);
+}
+.status-chip.status-shipped {
+  background: var(--yellow);
+}
+.status-chip.status-completed {
+  background: var(--green);
+}
+
+.px-field {
+  display: grid;
+  gap: 8px;
+}
+.px-field > span {
+  font-family: var(--font-term);
+  font-size: 18px;
+  color: var(--cyan);
+}
+.px-field textarea,
+.px-field select {
+  padding: 12px 14px;
+  margin: var(--px);
+  width: calc(100% - var(--px) * 2);
+  color: var(--ink);
+  background: var(--bg);
+  border: 0;
+  outline: none;
+  box-shadow:
+    0 -4px 0 0 var(--line),
+    0 4px 0 0 var(--line),
+    -4px 0 0 0 var(--line),
+    4px 0 0 0 var(--line);
+  resize: vertical;
+}
+.px-field textarea:focus,
+.px-field select:focus {
+  box-shadow:
+    0 -4px 0 0 var(--cyan),
+    0 4px 0 0 var(--cyan),
+    -4px 0 0 0 var(--cyan),
+    4px 0 0 0 var(--cyan);
+}
+.px-field :disabled {
+  opacity: 0.5;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 42px 20px;
+  text-align: center;
+}
+.empty-glitch {
+  font-family: var(--font-pixel);
+  font-size: 14px;
+  color: var(--magenta);
+  text-shadow:
+    3px 0 var(--cyan),
+    -3px 0 var(--yellow);
+}
+.empty-state h2 {
+  font-size: 18px;
+}
+.empty-state p {
+  color: var(--muted);
+}
+.empty-state .blink {
+  font-family: var(--font-pixel);
+  color: var(--cyan);
+}

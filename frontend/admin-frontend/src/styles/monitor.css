@@ -1,0 +1,220 @@
+.monitor {
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  height: 100%;
+  min-height: 560px;
+}
+
+/* ---------- 街机计分板 ---------- */
+.scoreboard {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 22px;
+}
+.score {
+  --tone: var(--cyan);
+  display: grid;
+  gap: 8px;
+  padding: 16px 16px 14px;
+  margin: var(--px);
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.03) 0 2px,
+      transparent 2px 4px
+    ),
+    var(--outline);
+  box-shadow:
+    0 -4px 0 0 var(--tone),
+    0 4px 0 0 var(--tone),
+    -4px 0 0 0 var(--tone),
+    4px 0 0 0 var(--tone),
+    8px 8px 0 0 var(--drop);
+}
+.score.tone-magenta {
+  --tone: var(--magenta);
+}
+.score.tone-green {
+  --tone: var(--green);
+}
+.score.tone-yellow {
+  --tone: var(--yellow);
+}
+.score.tone-violet {
+  --tone: var(--line-hot);
+}
+.score-rank {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  color: var(--tone);
+}
+.score-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.score-value {
+  overflow: hidden;
+  font-family: var(--font-pixel);
+  font-size: clamp(16px, 1.8vw, 24px);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+  text-shadow: 3px 3px 0 color-mix(in srgb, var(--tone) 60%, #000);
+}
+.score small {
+  font-family: var(--font-term);
+  font-size: 16px;
+  color: var(--dim);
+}
+
+/* ---------- 运行日志 + 详情 ---------- */
+.monitor-split {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.9fr) minmax(0, 1.1fr);
+  gap: 26px;
+  flex: 1;
+  min-height: 420px;
+}
+.run-scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+}
+.run-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+}
+.run-row:nth-child(odd) {
+  background: rgba(106, 75, 209, 0.07);
+}
+.run-row:hover {
+  background: var(--panel-2);
+}
+.run-row.selected {
+  background: var(--panel-3);
+  box-shadow: inset 4px 0 0 var(--cyan);
+}
+.run-led {
+  width: 10px;
+  height: 10px;
+  background: var(--muted);
+}
+.run-led.completed {
+  background: var(--green);
+}
+.run-led.running {
+  background: var(--yellow);
+  animation: blink 0.8s steps(1) infinite;
+}
+.run-led.failed {
+  background: var(--red);
+}
+.run-text {
+  display: grid;
+  min-width: 0;
+}
+.run-text strong {
+  overflow: hidden;
+  font-family: var(--font-term);
+  font-size: 18px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.run-text small {
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.run-row b {
+  min-width: 70px;
+  font-family: var(--font-term);
+  font-size: 18px;
+  font-weight: 400;
+  text-align: right;
+  color: var(--yellow);
+}
+
+.inspector {
+  --frame: var(--cyan);
+  overflow: hidden;
+}
+.inspector > :not(.panel-head):not(.empty) {
+  margin-inline: 18px;
+}
+.inspector {
+  overflow-y: auto;
+}
+.data-card {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 10px 16px;
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+.data-card dt {
+  font-family: var(--font-pixel);
+  font-size: 8px;
+  line-height: 2;
+  color: var(--cyan);
+}
+.data-card dd {
+  min-width: 0;
+  margin: 0;
+}
+pre {
+  max-height: 260px;
+  padding: 12px;
+  margin: 0;
+  overflow: auto;
+  font-family: var(--font-term);
+  font-size: 16px;
+  line-height: 1.3;
+  color: var(--green);
+  background: var(--outline);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.sub-head {
+  margin-top: 22px;
+  margin-bottom: 10px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  font-weight: 400;
+  color: var(--magenta);
+}
+.tool-call {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  background: var(--bg-2);
+  box-shadow: inset 4px 0 0 var(--magenta);
+}
+.tool-call:last-child {
+  margin-bottom: 18px;
+}
+.tool-call header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tool-call strong {
+  font-family: var(--font-term);
+  font-size: 19px;
+  font-weight: 400;
+}
+.tool-call small {
+  font-family: var(--font-term);
+  font-size: 17px;
+  color: var(--yellow);
+}

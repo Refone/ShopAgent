@@ -1,0 +1,192 @@
+.databank {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  align-items: start;
+  gap: 26px;
+  height: 100%;
+}
+
+/* ---------- 卡带插槽上传 ---------- */
+.cartridge-dock {
+  --frame: var(--magenta);
+  gap: 16px;
+  padding-bottom: 18px;
+}
+.cartridge-dock > :not(.panel-head) {
+  margin-inline: 18px;
+}
+.dock-desc {
+  margin-top: 4px;
+  color: var(--muted);
+}
+.cartridge-slot {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 26px 16px 22px;
+  text-align: center;
+  cursor: pointer;
+  background: var(--outline);
+  box-shadow: inset 0 0 0 3px var(--line-hot);
+  outline: 3px dashed transparent;
+}
+.cartridge-slot:hover {
+  box-shadow: inset 0 0 0 3px var(--magenta);
+}
+.cartridge-slot:focus-within {
+  outline-color: var(--yellow);
+  outline-offset: 4px;
+}
+.cartridge-slot input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.slot-art {
+  position: relative;
+  width: 84px;
+  height: 64px;
+  background: var(--panel-3);
+  box-shadow:
+    inset 0 0 0 4px var(--outline),
+    inset 0 -14px 0 var(--line);
+}
+.slot-art i {
+  position: absolute;
+  bottom: 4px;
+  width: 6px;
+  height: 10px;
+  background: var(--yellow-dark);
+}
+.slot-art i:nth-child(1) {
+  left: 24px;
+}
+.slot-art i:nth-child(2) {
+  left: 39px;
+}
+.slot-art i:nth-child(3) {
+  left: 54px;
+}
+.slot-art::before {
+  content: "PDF";
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  padding: 6px 0;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  color: var(--outline);
+  background: var(--ink);
+}
+.cartridge-slot.loaded .slot-art {
+  background: var(--magenta);
+}
+.cartridge-slot.busy .slot-art {
+  animation: insert 0.6s steps(3) infinite alternate;
+}
+.cartridge-slot strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-term);
+  font-size: 20px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+.cartridge-slot.loaded strong {
+  color: var(--magenta);
+}
+.cartridge-slot small {
+  color: var(--muted);
+}
+.progress {
+  height: 16px;
+  padding: 2px;
+  box-shadow: inset 0 0 0 2px var(--line-hot);
+}
+.progress i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--magenta) 0 8px,
+    transparent 8px 10px
+  );
+  animation: fill 2s steps(10) infinite;
+}
+.cartridge-dock .px-btn {
+  align-self: stretch;
+}
+
+/* ---------- 切片数据表 ---------- */
+.chunk-bank {
+  height: 100%;
+  min-height: 420px;
+}
+.chunk-scroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 14px;
+  font-family: var(--font-term);
+  font-size: 17px;
+  font-weight: 400;
+  text-align: left;
+  color: var(--outline);
+  background: var(--cyan);
+}
+td {
+  padding: 12px 14px;
+  vertical-align: top;
+  line-height: 1.7;
+  border-bottom: 2px solid var(--line);
+}
+tbody tr:nth-child(odd) td {
+  background: rgba(106, 75, 209, 0.06);
+}
+tbody tr:hover td {
+  background: var(--panel-2);
+}
+td:first-child {
+  width: 220px;
+}
+td strong,
+td small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+td small {
+  margin-top: 4px;
+  font-family: var(--font-term);
+  font-size: 15px;
+  color: var(--dim);
+}
+
+@keyframes insert {
+  to {
+    transform: translateY(6px);
+  }
+}
+@keyframes fill {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}

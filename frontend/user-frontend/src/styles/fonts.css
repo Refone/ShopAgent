@@ -1,8 +1,0 @@
-@font-face {
-  font-family: "MyCalligraphyFont";
-  src: url("/path/to/your-font.woff2") format("woff2"); /* 推荐使用 woff2 格式，体积更小 */
-  font-display: swap; /* 优化加载体验 */
-}
-.calligraphy-feng {
-  font-family: "MyCalligraphyFont", cursive;
-}

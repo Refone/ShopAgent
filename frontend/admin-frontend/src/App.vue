@@ -3,7 +3,8 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 
 import { createRealtimeConnection } from "./api";
 import AlertStack from "./components/layout/AlertStack.vue";
-import AdminHeader from "./components/layout/AdminHeader.vue";
+import ConsoleSidebar from "./components/layout/ConsoleSidebar.vue";
+import ConsoleStatusBar from "./components/layout/ConsoleStatusBar.vue";
 import { useHandoffs } from "./stores/handoffs";
 import { useKnowledge } from "./stores/knowledge";
 import { useObservability } from "./stores/observability";
@@ -75,8 +76,9 @@ onBeforeUnmount(() => realtime?.close());
 </script>
 
 <template>
-  <div class="admin-shell">
-    <AdminHeader
+  <div class="console">
+    <div class="crt-overlay" aria-hidden="true"></div>
+    <ConsoleSidebar
       :account="account"
       :is-admin="isAdmin"
       :section="section"
@@ -88,17 +90,20 @@ onBeforeUnmount(() => realtime?.close());
       @select-account="selectAccount"
     />
 
-    <main class="admin-main">
-      <AlertStack
-        :error="error"
-        :notice="notice"
-        @dismiss-error="error = ''"
-        @dismiss-notice="notice = ''"
-      />
+    <div class="console-screen">
+      <ConsoleStatusBar :section="section" :name="session.name" />
+      <main class="console-main">
+        <AlertStack
+          :error="error"
+          :notice="notice"
+          @dismiss-error="error = ''"
+          @dismiss-notice="notice = ''"
+        />
 
-      <HandoffsView v-if="section === 'handoffs'" />
-      <KnowledgeView v-else-if="section === 'knowledge'" />
-      <ObservabilityView v-else />
-    </main>
+        <HandoffsView v-if="section === 'handoffs'" />
+        <KnowledgeView v-else-if="section === 'knowledge'" />
+        <ObservabilityView v-else />
+      </main>
+    </div>
   </div>
 </template>

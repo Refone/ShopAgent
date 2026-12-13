@@ -8,9 +8,9 @@ const { isAdmin } = useSession();
 </script>
 
 <template>
-  <section class="observability-layout">
+  <section class="monitor">
     <MetricGrid v-if="isAdmin" />
-    <div class="audit-grid">
+    <div class="monitor-split">
       <RunList />
       <RunInspector />
     </div>
