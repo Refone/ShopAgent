@@ -2,50 +2,32 @@
   position: fixed;
   top: 90px;
   left: 50%;
-  z-index: 30;
+  z-index: 20;
   width: min(580px, calc(100% - 32px));
-  border: 3px solid currentColor;
+  border: 1px solid currentColor;
   padding: 12px 14px;
   transform: translateX(-50%);
-  box-shadow:
-    0 0 0 3px #000,
-    6px 6px 0 rgba(0, 0, 0, 0.72);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-  animation: drop 0.18s steps(2, end) both;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(16px);
+  animation: drop 0.25s ease both;
 }
 @keyframes drop {
   from {
     opacity: 0;
-    transform: translate(-50%, -6px);
+    transform: translate(-50%, -7px);
   }
 }
 .alert button {
   float: right;
   border: 0;
-  padding: 0 2px;
   color: currentColor;
   background: none;
-  font-size: 16px;
-  font-weight: 800;
-}
-.alert button:hover {
-  color: #fff;
 }
 .alert.error {
-  color: #ffb0a8;
-  background: #3a1119;
-  box-shadow:
-    0 0 0 3px #000,
-    6px 6px 0 rgba(0, 0, 0, 0.72),
-    inset 0 0 0 2px rgba(255, 95, 109, 0.28);
+  color: #ff9d84;
+  background: rgba(78, 27, 22, 0.92);
 }
 .alert.success {
-  color: #d6ffb0;
-  background: #112c18;
-  box-shadow:
-    0 0 0 3px #000,
-    6px 6px 0 rgba(0, 0, 0, 0.72),
-    inset 0 0 0 2px rgba(168, 255, 96, 0.28);
+  color: #a9e5b8;
+  background: rgba(16, 58, 42, 0.92);
 }

@@ -1,51 +1,39 @@
 .mall-hero {
   position: relative;
-  margin-bottom: 28px;
+  margin-bottom: 26px;
   padding: 38px 42px;
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   overflow: hidden;
-  border: 3px solid var(--line-hot);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(95, 251, 241, 0.06) 0 2px,
-      transparent 2px 6px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(95, 251, 241, 0.04) 0 1px,
-      transparent 1px 24px
-    ),
-    linear-gradient(135deg, #0d1a3a, #070a1a 72%);
-  box-shadow:
-    0 0 0 3px #000,
-    8px 8px 0 rgba(0, 0, 0, 0.62),
-    inset 0 0 0 2px rgba(95, 251, 241, 0.16);
+  border: 1px solid var(--line-hot);
+  background: linear-gradient(
+    110deg,
+    rgba(12, 52, 62, 0.96),
+    rgba(7, 24, 30, 0.92) 72%
+  );
+  box-shadow: var(--shadow);
+  clip-path: polygon(
+    22px 0,
+    100% 0,
+    100% calc(100% - 22px),
+    calc(100% - 22px) 100%,
+    0 100%,
+    0 22px
+  );
 }
 .mall-hero::before {
   content: "";
   position: absolute;
-  top: -3px;
-  left: -3px;
-  width: 22px;
-  height: 22px;
-  background: var(--yellow);
-  box-shadow: 5px 5px 0 #000;
-}
-.mall-hero::after {
-  content: "SHOP//01";
-  position: absolute;
-  top: 14px;
-  right: 22px;
-  color: rgba(95, 251, 241, 0.16);
-  font-family: var(--font-pixel);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-shadow: 3px 3px 0 #000;
-  pointer-events: none;
+  right: -50px;
+  top: -120px;
+  width: 390px;
+  height: 390px;
+  border: 1px solid rgba(82, 226, 239, 0.18);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 42px rgba(82, 226, 239, 0.025),
+    0 0 0 84px rgba(82, 226, 239, 0.015);
 }
 .mall-hero > div,
 .mall-hero > span {
@@ -56,172 +44,125 @@
   max-width: 650px;
 }
 .mall-hero h1 {
-  font-size: clamp(38px, 5vw, 60px);
-  text-shadow:
-    4px 4px 0 #000,
-    0 0 28px rgba(95, 251, 241, 0.22);
+  font-size: clamp(38px, 5vw, 62px);
 }
 .mall-hero > div > p:last-child {
   margin: 16px 0 0;
-  color: #a9c2e4;
-  font-size: 15px;
+  color: #9bb7bf;
+  font-size: 16px;
   line-height: 1.8;
 }
 .mall-hero > span {
   flex: 0 0 auto;
-  border: 2px solid #000;
+  border: 1px solid var(--cyan);
   padding: 8px 12px;
-  color: #141000;
-  background: var(--yellow);
-  box-shadow: 4px 4px 0 #000;
-  font-family: var(--font-mono);
+  color: var(--cyan);
+  background: rgba(82, 226, 239, 0.07);
+  font-family: "JetBrains Mono", "Consolas", monospace;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
 }
 .mall-grid {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 18px;
+  gap: 16px;
 }
 .mall-card {
-  position: relative;
   grid-column: span 2;
   overflow: hidden;
-  border: 2px solid var(--line);
-  background:
-    repeating-linear-gradient(
-      0deg,
-      rgba(95, 251, 241, 0.025) 0 1px,
-      transparent 1px 5px
-    ),
-    linear-gradient(150deg, #0d1530, #070b1b 82%);
-  box-shadow:
-    0 0 0 3px #000,
-    6px 6px 0 rgba(0, 0, 0, 0.55);
-}
-.mall-card::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 12px;
-  height: 12px;
-  background: var(--magenta);
-  box-shadow: -2px 2px 0 #000;
-  pointer-events: none;
+  border: 1px solid var(--line);
+  background: linear-gradient(
+    150deg,
+    rgba(17, 39, 47, 0.98),
+    rgba(7, 21, 27, 0.98)
+  );
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.23);
+  clip-path: polygon(
+    15px 0,
+    100% 0,
+    100% calc(100% - 15px),
+    calc(100% - 15px) 100%,
+    0 100%,
+    0 15px
+  );
 }
 .mall-card:nth-child(4),
 .mall-card:nth-child(5) {
   grid-column: span 3;
 }
 .mall-card:hover {
-  border-color: var(--cyan);
-  transform: translate(-2px, -2px);
+  border-color: var(--line-hot);
+  transform: translateY(-4px);
   box-shadow:
-    0 0 0 3px #000,
-    9px 9px 0 rgba(0, 0, 0, 0.62),
-    inset 0 0 0 1px var(--line-hot);
+    0 22px 54px rgba(0, 0, 0, 0.32),
+    0 0 30px rgba(82, 226, 239, 0.05);
 }
 .mall-art {
   position: relative;
-  height: 232px;
+  height: 230px;
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-bottom: 2px solid var(--line);
+  border-bottom: 1px solid var(--line);
   background:
-    repeating-linear-gradient(
-      45deg,
-      rgba(95, 251, 241, 0.055) 0 1px,
-      transparent 1px 8px
-    ),
-    repeating-linear-gradient(
-      0deg,
-      rgba(95, 251, 241, 0.05) 0 1px,
-      transparent 1px 16px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(95, 251, 241, 0.05) 0 1px,
-      transparent 1px 16px
-    ),
     radial-gradient(
       circle at 50% 48%,
-      rgba(95, 251, 241, 0.15),
-      transparent 56%
+      rgba(82, 226, 239, 0.15),
+      transparent 46%
     ),
-    #060a18;
+    linear-gradient(rgba(82, 226, 239, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(82, 226, 239, 0.045) 1px, transparent 1px),
+    #081a21;
   background-size:
     auto,
-    16px 16px,
-    16px 16px,
-    auto,
+    24px 24px,
+    24px 24px,
     auto;
 }
 .mall-art::before {
-  content: "#" attr(data-index);
+  content: attr(data-index);
   position: absolute;
-  top: 10px;
-  left: 10px;
-  z-index: 2;
-  border: 1px solid var(--line);
-  padding: 2px 6px;
-  color: var(--yellow);
-  background: #05060f;
-  box-shadow: 2px 2px 0 #000;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
+  top: 14px;
+  left: 16px;
+  color: rgba(82, 226, 239, 0.45);
+  font-family: "JetBrains Mono", "Consolas", monospace;
+  font-size: 11px;
   letter-spacing: 0.12em;
 }
 .mall-art::after {
   content: "";
   position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: repeating-linear-gradient(
-    0deg,
-    rgba(0, 0, 0, 0.22) 0 1px,
-    transparent 1px 4px
-  );
-  opacity: 0.55;
+  inset: auto 16px 14px auto;
+  width: 42px;
+  height: 2px;
+  background: var(--orange);
+  box-shadow: 0 0 12px rgba(255, 128, 93, 0.7);
 }
 .mall-art svg {
-  position: relative;
-  z-index: 0;
   width: min(88%, 330px);
   height: auto;
-  image-rendering: pixelated;
-  filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.62));
-  transition: transform 0.16s steps(2, end);
+  filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.36));
+  transition: transform 0.3s ease;
 }
 .mall-card:hover .mall-art svg {
-  transform: translate(-2px, -3px) scale(1.02);
+  transform: scale(1.035) translateY(-3px);
 }
 .mall-card-body {
-  padding: 20px;
+  padding: 21px;
 }
 .mall-card-body > p {
-  margin: 0 0 9px;
-  border-left: 3px solid var(--orange);
-  padding-left: 8px;
+  margin: 0 0 7px;
   color: var(--orange);
-  font-family: var(--font-mono);
+  font-family: "JetBrains Mono", "Consolas", monospace;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
 }
 .mall-card-body h2 {
   min-height: 50px;
   margin: 0;
   color: var(--ink);
-  font-family: var(--font-body);
   font-size: 20px;
-  font-weight: 800;
-  line-height: 1.45;
-  text-shadow: 2px 2px 0 #000;
+  line-height: 1.4;
 }
 .mall-card-footer {
   margin-top: 20px;
@@ -231,36 +172,25 @@
   gap: 14px;
 }
 .mall-card-footer > strong {
-  color: var(--yellow);
-  font-family: var(--font-pixel);
-  font-size: 22px;
+  color: var(--cyan);
+  font-family: "Oxanium", sans-serif;
+  font-size: 23px;
   letter-spacing: 0.02em;
-  text-shadow: 2px 2px 0 #000;
 }
 .mall-card-footer button {
-  min-height: 42px;
-  border: 2px solid #000;
-  padding: 0 13px;
-  color: #041018;
+  min-height: 41px;
+  border: 1px solid var(--cyan);
+  padding: 0 14px;
+  color: #041318;
   background: var(--cyan);
-  box-shadow:
-    inset -3px -3px 0 var(--cyan-strong),
-    inset 2px 2px 0 #d5fffd,
-    4px 4px 0 #000;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 800;
-  letter-spacing: 0.04em;
 }
 .mall-card-footer button span {
   margin-left: 5px;
 }
 .mall-card-footer button:hover {
-  color: #141000;
-  background: var(--yellow);
-  box-shadow:
-    inset -3px -3px 0 #d6a900,
-    inset 2px 2px 0 #fff7bd,
-    5px 5px 0 #000;
-  transform: translate(-1px, -1px);
+  background: #8af3fa;
+  box-shadow: 0 0 20px rgba(82, 226, 239, 0.2);
+  transform: translateX(2px);
 }

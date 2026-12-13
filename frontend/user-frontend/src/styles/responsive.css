@@ -20,7 +20,7 @@
     display: none;
   }
   .chat-workspace {
-    padding: 19px;
+    padding: 21px;
   }
 }
 @media (max-width: 740px) {
@@ -33,17 +33,10 @@
     font-size: 0;
   }
   .brand span {
-    width: 38px;
-    height: 38px;
+    width: 39px;
+    height: 39px;
     margin: 0;
     font-size: 11px;
-  }
-  .brand-group {
-    gap: 9px;
-  }
-  .reset-system {
-    padding: 6px 8px;
-    font-size: 10px;
   }
   .topbar nav {
     justify-self: end;
@@ -51,17 +44,16 @@
   nav button {
     min-width: 56px;
     padding: 8px 9px;
-    font-size: 12px;
   }
   .account {
     position: fixed;
     right: 12px;
     bottom: 12px;
     z-index: 31;
-    border: 2px solid var(--line-hot);
+    border: 1px solid var(--line-hot);
     padding: 5px;
-    background: rgba(5, 6, 15, 0.94);
-    box-shadow: 4px 4px 0 #000;
+    background: rgba(6, 17, 23, 0.92);
+    backdrop-filter: blur(14px);
   }
   .account::before {
     display: none;
@@ -71,17 +63,12 @@
   }
   .page {
     width: min(100% - 26px, 1120px);
-    padding: 32px 0 90px;
+    padding: 35px 0 90px;
   }
   .mall-hero {
-    padding: 28px;
+    padding: 30px;
     align-items: flex-start;
     gap: 24px;
-  }
-  .mall-hero::after {
-    top: 10px;
-    right: 14px;
-    font-size: 22px;
   }
   .mall-art {
     height: 210px;
@@ -97,7 +84,7 @@
   .chat-workspace {
     height: min(680px, calc(100dvh - 94px));
     min-height: 560px;
-    padding: 15px;
+    padding: 16px;
   }
   .chat-intro h1 {
     font-size: 28px;
@@ -123,56 +110,38 @@
     max-width: 88%;
   }
   .page-header h1 {
-    font-size: 30px;
+    font-size: 32px;
   }
   .profile-card {
-    padding: 22px;
-  }
-  .profile-card::after {
-    display: none;
+    padding: 24px;
   }
   .section-header {
     align-items: flex-start;
   }
   .history-hero {
-    padding: 26px 22px;
+    padding: 28px 24px;
   }
   .history-hero::after {
     display: none;
   }
   .history-group-head {
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: 34px 1fr;
     gap: 10px;
-    padding: 16px;
+    padding: 17px;
   }
   .history-count {
     grid-column: 2;
   }
   .history-transcript {
-    padding: 5px 16px 18px;
+    padding: 5px 17px 20px;
   }
   .history-message {
     grid-template-columns: 64px 1fr;
   }
 }
 @media (max-width: 420px) {
-  .topbar {
-    padding: 0 8px;
-  }
-  .brand-group {
-    gap: 5px;
-  }
-  .reset-system {
-    padding: 5px 6px;
-    font-size: 9px;
-  }
-  nav button {
-    min-width: 46px;
-    padding: 7px 6px;
-    font-size: 11px;
-  }
   .mall-hero {
-    padding: 22px 18px;
+    padding: 25px 22px;
     display: block;
   }
   .mall-hero > span {
@@ -189,7 +158,7 @@
     min-height: 0;
   }
   .chat-workspace {
-    padding: 12px;
+    padding: 13px;
   }
   .chat-intro .eyebrow {
     display: none;
@@ -197,24 +166,14 @@
   .chat-intro h1 {
     font-size: 24px;
   }
-  .chat-intro {
-    padding-bottom: 14px;
-  }
-  .messages {
-    padding: 10px;
-  }
-  .composer::before {
-    display: none;
-  }
   .composer button {
     min-width: 60px;
   }
   .profile-avatar {
     flex-basis: 58px;
     height: 58px;
-    font-size: 20px;
   }
   .profile-card h1 {
-    font-size: 26px;
+    font-size: 27px;
   }
 }
