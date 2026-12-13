@@ -124,19 +124,21 @@ def store_operation(
     key: str | None,
     principal: CurrentUser,
     operation: str,
-    response: dict,
+    response: ToolResult | dict,
 ) -> dict:
+    # IdempotencyRecord.response 是 JSONB 列，Pydantic 模型无法被序列化，入库前需转成 JSON 安全的 dict。
+    payload = response.model_dump(mode="json") if isinstance(response, ToolResult) else response
     if key:
         db.add(
             IdempotencyRecord(
                 key=key,
                 user_id=principal.user_id,
                 operation=operation,
-                response=response,
+                response=payload,
             )
         )
     db.commit()
-    return response
+    return payload
 
 
 def owned_order(db: Session, order_id: str, principal: CurrentUser) -> Order:
