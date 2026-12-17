@@ -1,12 +1,12 @@
 # ShopAgent
 
-<p align="center">
-  <b>前端</b>&nbsp;
+<p align="left">
+  &emsp;&emsp;<b>前端</b>&nbsp;
   <img alt="Vue 3" src="https://img.shields.io/badge/Vue_3-4FC08D?style=flat-square&amp;logo=vuedotjs&amp;logoColor=white">
   <img alt="Vite" src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&amp;logo=vite&amp;logoColor=white">
   <img alt="JavaScript" src="https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&amp;logo=javascript&amp;logoColor=black">
   <br>
-  <b>后端</b>&nbsp;
+  &emsp;&emsp;<b>后端</b>&nbsp;
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python_3.12-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white">
   <img alt="FastAPI" src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&amp;logo=fastapi&amp;logoColor=white">
   <img alt="Uvicorn" src="https://img.shields.io/badge/Uvicorn-2C2C2C?style=flat-square">
@@ -14,17 +14,17 @@
   <img alt="Pydantic" src="https://img.shields.io/badge/Pydantic-E92063?style=flat-square&amp;logo=pydantic&amp;logoColor=white">
   <img alt="PyJWT" src="https://img.shields.io/badge/PyJWT-000000?style=flat-square&amp;logo=jsonwebtokens&amp;logoColor=white">
   <br>
-  <b>AI</b>&nbsp;
+  &emsp;&emsp;<b>AI</b>&nbsp;
   <img alt="LangChain" src="https://img.shields.io/badge/LangChain-1C3C3C?style=flat-square&amp;logo=langchain&amp;logoColor=white">
   <img alt="DeepSeek" src="https://img.shields.io/badge/DeepSeek-4D6BFE?style=flat-square&amp;logo=deepseek&amp;logoColor=white">
   <img alt="Jev" src="https://img.shields.io/badge/Jev-7C3AED?style=flat-square">
   <img alt="TypeSafe SDK" src="https://img.shields.io/badge/TypeSafe_SDK-0F172A?style=flat-square">
   <br>
-  <b>数据与存储</b>&nbsp;
+  &emsp;&emsp;<b>数据与存储</b>&nbsp;
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&amp;logo=postgresql&amp;logoColor=white">
   <img alt="Redis" src="https://img.shields.io/badge/Redis-FF4438?style=flat-square&amp;logo=redis&amp;logoColor=white">
   <br>
-  <b>工程与部署</b>&nbsp;
+  &emsp;&emsp;<b>工程与部署</b>&nbsp;
   <img alt="Docker" src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&amp;logo=docker&amp;logoColor=white">
   <img alt="uv" src="https://img.shields.io/badge/uv-DE5FE9?style=flat-square&amp;logo=uv&amp;logoColor=white">
   <img alt="Node.js" src="https://img.shields.io/badge/Node.js-5FA04E?style=flat-square&amp;logo=nodedotjs&amp;logoColor=white">
